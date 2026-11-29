@@ -80,7 +80,7 @@ class IndustryListing(BaseModel):
     ticker: str
     sector: str
     industry: str
-    list: IndustryList
+    named_by: IndustryList
 
 
 # Yahoo has no query listing its sectors, so their keys are kept here, as yfinance keeps them.
@@ -110,7 +110,8 @@ def _finance(kind: Literal["sectors", "industries"], key: str) -> dict[str, Any]
     nobody, or every company it names would leave the universe.
     """
     params = {"formatted": "true", "withReturns": "true", "lang": "en-US", "region": "US"}
-    payload = cast(dict[str, Any], YfData().get_raw_json(f"{_FINANCE_URL}/{kind}/{key}", params))  # pyright: ignore[reportUnknownMemberType]
+    url = f"{_FINANCE_URL}/{kind}/{key}"
+    payload = cast(dict[str, Any], YfData().get_raw_json(url, params))  # pyright: ignore[reportUnknownMemberType]
     data = payload.get("data")
     if not isinstance(data, dict):
         raise LookupError(f"Yahoo answered {kind}/{key} with no data")
@@ -145,7 +146,7 @@ def industry_companies(industry: str) -> list[IndustryListing]:
         companies = cast(list[dict[str, Any]], data.get(field) or [])
         named.extend(
             IndustryListing(
-                ticker=str(c["symbol"]), sector=str(sector), industry=industry, list=which
+                ticker=str(c["symbol"]), sector=str(sector), industry=industry, named_by=which
             )
             for c in companies
             if c.get("symbol")

@@ -14,11 +14,11 @@ the day of the run (ADR-0007 amendment of 2026-11-28). `portfolio-held` has no r
 is nothing but its Inclusions.
 
 `evaluate` is a pure function of the parameters, a ranked list or the listed Instruments, and
-the previous membership. It makes no source call, reads no database and knows no date, so an evaluation for any past day is
-ordinary rather than special. The band is expressed as two ranks, an entry and a wider exit, so
-a coin sitting on the boundary does not join and leave every day; rank rather than an absolute
-market cap, so a broad drawdown does not empty the universe and record a mass exodus that is
-really one macro event.
+the previous membership. It makes no source call, reads no database and knows no date, so an
+evaluation for any past day is ordinary rather than special. The band is expressed as two ranks,
+an entry and a wider exit, so a coin sitting on the boundary does not join and leave every day;
+rank rather than an absolute market cap, so a broad drawdown does not empty the universe and
+record a mass exodus that is really one macro event.
 
 Pure: no network, no clock, no database. Edit dates and ranked input are supplied by the
 caller.
@@ -84,11 +84,6 @@ class Listing(StrEnum):
 
     YAHOO_INDUSTRY_TOP = "yahoo-industry-top"
     YAHOO_INDUSTRY_GROWTH = "yahoo-industry-growth"
-
-    @property
-    def source(self) -> Source:
-        """The source that publishes this list."""
-        return Source.YAHOO
 
 
 class MemberRole(StrEnum):
@@ -405,10 +400,10 @@ def evaluate(
     `enter_rank` or better. An id absent from `ranked` entirely is out of the rule's reach
     regardless of what it was before -- a coin no source ranks has no rank to be inside a band.
 
-    Composition for either rule is `(rule output | inclusions) - exclusions`, exclusions applied last, so an
-    instrument both included and excluded resolves to excluded and the answer does not depend on
-    an ordering accident. A Definition with no rule is its Inclusions alone, which is
-    `portfolio-held`. An empty result is a result: nothing here raises on one.
+    Composition for either rule is `(rule output | inclusions) - exclusions`, exclusions applied
+    last, so an instrument both included and excluded resolves to excluded and the answer does
+    not depend on an ordering accident. A Definition with no rule is its Inclusions alone, which
+    is `portfolio-held`. An empty result is a result: nothing here raises on one.
 
     >>> btc, eth, sol = (InstrumentId(f"crypto.native.{s}") for s in ("btc", "eth", "sol"))
     >>> band = UniverseParameters(enter_rank=1, exit_rank=2)

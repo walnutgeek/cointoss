@@ -81,8 +81,8 @@ def test_a_sector_names_its_industries_and_skips_the_all_industries_row():
 def test_an_industry_names_its_top_and_growth_companies_with_sector_and_industry():
     with patch("yfinance.data.YfData.get_raw_json", side_effect=recorded):
         listed = industry_companies("semiconductors")
-    top = [r.ticker for r in listed if r.list is IndustryList.TOP]
-    growth = [r.ticker for r in listed if r.list is IndustryList.GROWTH]
+    top = [r.ticker for r in listed if r.named_by is IndustryList.TOP]
+    growth = [r.ticker for r in listed if r.named_by is IndustryList.GROWTH]
     assert len(top) == 47
     assert top[0] == "NVDA"
     assert growth == ["MU", "SMTC", "SITM", "CRDO", "CEVA"]
@@ -102,7 +102,7 @@ def test_the_listings_walk_every_sector_and_each_of_its_industries():
     def companies(industry: str) -> list[IndustryListing]:
         sector = industry.rsplit("-", 1)[0]
         return [
-            IndustryListing(ticker="X", sector=sector, industry=industry, list=IndustryList.TOP)
+            IndustryListing(ticker="X", sector=sector, industry=industry, named_by=IndustryList.TOP)
         ]
 
     with (

@@ -400,7 +400,3 @@ def test_changing_the_rule_kind_is_an_ordinary_revision() -> None:
 
 def test_a_listing_definition_records_its_lists_as_changed_at_creation() -> None:
     assert definition(INDUSTRIES).revisions[0].changed == ("listings",)
-
-
-def test_each_listing_names_its_source() -> None:
-    assert {listing.source for listing in Listing} == {Source.YAHOO}
