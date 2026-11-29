@@ -1,6 +1,6 @@
 # Universe Definition is Separate From Evaluated Membership
 
-Status: accepted.
+Status: accepted, amended 2026-11-28.
 
 Context: ADR-0002 and ADR-0003 made `UniverseSeries` a Series of instrument lists and left construction unspecified: the Series records what something else produced, and nothing produced anything. Two universes are now wanted. A stock universe is a hand-maintained list of Yahoo tickers. A crypto universe is "the big coins by market cap, with the ability to edit." Both are recipes, and a recipe is a mutable thing with no date axis, while a Series is append-only and dated. Collapsing them makes "I changed my mind about the threshold" and "the market moved" the same event.
 
@@ -14,6 +14,7 @@ Decision:
 - The rule leg cannot be pinned, because its output is not known until the run. Pinned overrides alongside unpinned rule output is an asymmetry in the recipe, and an honest one.
 - Evaluation cadence is not part of the recipe. It is scheduling, so changing it does not mint a revision.
 - An `EvaluationRun` records each execution - definition, revision, run time, source as-of, outcome, and counts. Membership records what is true; the run log records that the job ran.
+- Amended 2026-11-28: the rule is either a rank band or a Listing Rule, never both. A Listing Rule admits whatever a source's own published lists name on the day of the run, and nothing else: the first is `yahoo-industries`, the union of Yahoo's top companies (up to 50) and fastest-growing companies (5) for each of its 145 industries, about 2,600 US tickers. An Instrument absent from every list leaves at that run; there is no hysteresis, because the source chooses who is named and no rank is shared across lists to put a band on. The cost is boundary churn, which is acceptable because membership decides who enters bar collection, not who stays in it: bars continue for an ex-member that still trades. The rule stays one field holding one of two shapes, so `RiskParameters.RaggedRecipe`'s objection to mutually exclusive optional fields does not apply. A stock universe ranked by market cap was not chosen because cointoss has no stock market-cap listing to rank, and a curated, Inclusion-only stock universe was dropped for being too small to resolve and collect before any Portfolio names a stock; a traded stock still enters through `portfolio-held`.
 
 Considered Options:
 - One type, with the "definition" being simply the latest Series entry. Trivially smaller, and it destroys the ability to answer whether an instrument left because the rule fired or because someone edited the list.

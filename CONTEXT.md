@@ -85,8 +85,12 @@ A Universe Definition's name and rank band as an instance's configuration states
 _Avoid_: spec, config entry
 
 **Universe Parameters**:
-The recipe held by a Universe Definition at one revision: an optional rank rule, an Inclusion set, and an Exclusion set.
+The recipe held by a Universe Definition at one revision: an optional rule (a rank band or a Listing Rule), an Inclusion set, and an Exclusion set.
 _Avoid_: rule, criteria, settings
+
+**Listing Rule**:
+A Universe Definition's rule admitting whatever a source's own published lists name on the day of the run, such as Yahoo's top and fastest-growing companies per industry. An Instrument absent from every list is out; the source, not cointoss, decides who is named.
+_Avoid_: screen, filter, list rule
 
 **Universe Definition Revision**:
 One recorded edit to a Universe Definition, numbered in sequence.
@@ -181,7 +185,7 @@ The mark that retires a mistaken Trade. The Trade stays recorded and visible as 
 _Avoid_: delete, cancel, reversal
 
 **Portfolio-held**:
-The Universe Definition, `portfolio-held`, that every traded Instrument is an Inclusion of, so the sweep prices it whatever its rank. No rank rule, never declared in configuration; trades alone add to it.
+The Universe Definition, `portfolio-held`, that every traded Instrument is an Inclusion of, so it is priced from its own Price Sources whatever its rank or asset class. No rule, never declared in configuration; trades alone add to it.
 _Avoid_: holdings universe, watchlist
 
 **Trade Kind**:

@@ -4,7 +4,7 @@ Where cointoss is, where it is going, and what has to be decided before it gets 
 as directions change. Decisions that survive belong in `docs/adr/`; vocabulary belongs in
 `CONTEXT.md`. This file holds the parts that are still moving.
 
-Last updated: 2026-10-30, at `6ce6319` (v0.0.3).
+Last updated: 2026-11-28, at `61ab18a`.
 
 ## Where we are
 
@@ -52,7 +52,8 @@ Everything that makes it a system rather than a library:
   no Evaluation Run or membership; the daily backfill (#26) fills its bars, and those of a sweep
   later than the bar window, but membership is not backfilled (ADR-0008 amendment).
 - **No retry runner.** The daily sweep is a scheduled node (#21), but nothing runs the
-  unresolved retry queue.
+  unresolved retry queue. The stock sweep will retry unresolved stocks (#39); crypto has no
+  retry yet.
 - **No returns.** Nothing turns prices into returns, so no covariance can be computed; the only
   way one enters the system today is a vendor import.
 - **No Portfolio Snapshot.** Positions and value are derived on read from the Trades (#34);
@@ -158,10 +159,23 @@ early, because accumulated history is the one thing that cannot be produced late
       is null with the unpriced positions counted, never a partial sum, and it has no row
       before its first Trade. The explorer charts `portfolio_value` with no new UI code (ADR-0010
       amendment).
-8. **Yahoo and stocks.** Deferred 2026-10-30 behind the crypto portfolio. The FIGI path in
-   earnest, exchange calendars, corporate actions. Grilling started on a curated, Inclusion-only
-   stock universe with a golden-file FIGI test, and an OpenFIGI key from the environment; resume
-   from there.
+8. **Stocks from Yahoo's industry lists.** Decided 2026-11-28 (ADR-0007 and ADR-0009
+   amendments). The universe exists to resolve tickers into Instruments and collect bars; ranking
+   spaces and companies, and theme ETFs (Yahoo shows only an ETF's top ten holdings), wait. The
+   curated, Inclusion-only stock universe is dropped. In order:
+   1. **Listing Rule (#38).** A second rule kind: `yahoo-industries` is the union of Yahoo's top
+      (up to 50) and fastest-growing (5) companies in each of 145 industries, about 2,600 US
+      tickers. Absent from every list means out; no hysteresis.
+   2. **Stock sweep (#39).** Its own trigger, weekdays after the US close. Evaluates the universe,
+      resolves tickers through FIGI (no key needed), retries unresolved stocks, and carries a
+      golden-file FIGI test.
+   3. **Stock bars (#40).** `period="max"` for a new member, then a trailing ten-day window for
+      current members and former members with a bar in the last 30 days. A split or dividend in
+      the window re-fetches and overwrites history. No exchange calendar.
+   4. **Stocks in `portfolio-held` (#41).** Each Inclusion priced from its own Price Sources, so a
+      paper trade in any stock brings it in.
+   5. **`yahoo-industry` Exposure Series (#42).** Sector and industry per Instrument, appended only
+      on change, kept for when screening returns.
 9. **Returns, stored.** Whatever representation the estimator needs, beyond the derived-on-read
    dataset of step 5.
 10. **The estimator.** Closes ADR-0005's gap so a covariance can be computed rather than only
@@ -195,6 +209,13 @@ Yahoo crypto bars and the crypto portfolio were grilled on 2026-10-30 and closed
   agreement with CoinGecko, recorded as an External Reference. No FIGI involved.
 - **Trades, voids, ownership, cost basis, cash** - ADR-0001 amendment.
 
+The stock universe was grilled on 2026-11-28 and closed:
+
+- **What builds a stock universe** - ADR-0007 amendment. A Listing Rule over Yahoo's industry
+  lists, no hysteresis, plus `portfolio-held`.
+- **Stock bars, splits and dividends** - ADR-0009 amendment. Full history once, a trailing
+  window daily, overwrite on a Corporate Action; never-overwrite stays CoinGecko's.
+
 ## Still open
 
 - **Where Streamlit is installed.** int runs the released package as a `uv tool`; Streamlit and
@@ -205,9 +226,13 @@ Yahoo crypto bars and the crypto portfolio were grilled on 2026-10-30 and closed
   and triage happens through `wgl user`; a status and a Console page are asked for in
   walnutgeek/woodglue#23.
 - **Delisting versus absence.** Absence from a source is not the same fact as a delisting, and
-  nothing yet distinguishes them. ADR-0007 drops an instrument from membership either way. This
-  needs settling before a stock universe ranked from a listing (step 8); an Inclusion-only one
-  sidesteps it.
+  nothing yet distinguishes them. ADR-0007 drops an instrument from membership either way. Step 8
+  sidesteps it for bars: a stock keeps its daily refetch until 30 days pass with no bar, so a
+  delisted one stops by itself. Membership still cannot say which of the two happened.
+- **Screening spaces and ranking companies.** Deferred 2026-11-28. Sketch from grilling: theme
+  ETFs' holdings and Yahoo industries as Exposure Series; a space scored by its ETF's or industry
+  index's price momentum computed from stored bars; vendor growth figures stored as dated
+  snapshots, since none is point-in-time. Full ETF holdings need issuer CSVs.
 - **A fixed `days` for `market_chart`.** Mostly settled by #19: a CoinGecko bar is the date's
   first (00:00) point, so hourly and daily windows agree, except on the first day of an hourly
   window, which has no 00:00 point. `cointoss.backfill` refuses fewer than 90 days and writes
@@ -254,7 +279,8 @@ Recorded so they are not rediscovered as new:
   properly means asking whether `Universe` should be generic over its key type — a lythonic
   question, not a cointoss one.
 - **Rule-based universe construction beyond market-cap rank.** Screens on fundamentals, index
-  constituents. ADR-0007's recipe has room for one rule and deliberately offers only the rank band.
+  constituents. Partly taken out of Parked 2026-11-28: ADR-0007 now offers a Listing Rule beside
+  the rank band (step 8). Screens are still parked.
 - **Review queue for universe changes.** Rule proposes, human approves. ADR-0007 notes it is
   strictly buildable on top of what was decided, since `UniverseSeries.change()` already yields the
   diff such a queue would show.
