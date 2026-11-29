@@ -12,7 +12,10 @@ declared in configuration. Each run, for one US session:
   unresolved Instrument on a miss or an outage;
 - evaluates the Listing Rule and records the membership and one Evaluation Run;
 - retries the FIGI attempt of every stock Instrument that was unresolved when the run began,
-  anchoring each that OpenFIGI now answers. Crypto has no retry runner yet.
+  anchoring each that OpenFIGI now answers. Crypto has no retry runner yet;
+- fetches and writes the session's stock bars (`cointoss.stock_bars`, #40): whole histories
+  for stocks new to them, a trailing window for the rest, and a whole history again after a
+  split or dividend.
 
 OpenFIGI is asked once per run for every ticker not held and every retry together, in batches
 of the client's size, 10 anonymously or 100 with `OPENFIGI_API_KEY`, paced to its rate limit and
@@ -23,12 +26,13 @@ The session is the latest weekday whose US close (16:00 New York) has passed (`s
 so the scheduled run after the close and a manual run that evening or weekend record the same
 date. No exchange calendar is kept: a holiday is recorded as the weekday it is. A run is
 idempotent within a session: once `yahoo-industries` has a Run for it, a further run fetches
-nothing and writes nothing.
+nothing and writes nothing, bars included; `cointoss backfill` fills bars a run left out.
 
-Every fetch happens before the `lock` is taken, and every write after, so the sweep lock is
-held for the writes alone and not for minutes of OpenFIGI pacing. The store is read again under
+Every fetch for the membership happens before the `lock` is taken, and every write after, so
+the sweep lock is held for the writes alone and not for minutes of OpenFIGI pacing. The store is read again under
 the lock: a run that finished meanwhile makes this one a no-op, and a ticker another writer
-pinned meanwhile is taken from the Ticker History.
+pinned meanwhile is taken from the Ticker History. Bars are fetched once those writes are
+done, and written under the lock one batch at a time.
 """
 
 from __future__ import annotations
@@ -64,6 +68,7 @@ from cointoss.instrument import (
 from cointoss.prices import as_utc
 from cointoss.sources.openfigi import RATE_LIMIT_RETRIES, OpenFigiClient
 from cointoss.sources.yahoofinance import IndustryList, IndustryListing, industry_listings
+from cointoss.stock_bars import StockBarsReport, stock_bars
 from cointoss.store import Store
 from cointoss.universe import (
     EvaluationRun,
@@ -131,7 +136,8 @@ class StockSweepReport(BaseModel):
     pinned by Ticker History, `resolved` those a FIGI hit pinned and `unresolved` those pinned
     to an Instrument with no FIGI anchor. `skipped` maps a ticker no single Instrument could be
     named for to why. `retried` counts the unresolved stock Instruments whose FIGI attempt was
-    retried, and `anchored` those it anchored. `run` is the session's Evaluation Run.
+    retried, and `anchored` those it anchored. `run` is the session's Evaluation Run, and
+    `bars` what was fetched and written of the stocks' bars.
     """
 
     model_config: ClassVar[ConfigDict] = ConfigDict(frozen=True)
@@ -147,6 +153,7 @@ class StockSweepReport(BaseModel):
     retried: int = 0
     anchored: list[InstrumentId] = []
     run: EvaluationRun | None = None
+    bars: StockBarsReport | None = None
 
 
 async def sweep_stocks(
@@ -199,6 +206,7 @@ async def sweep_stocks(
         pinned, counts = _pin(store, tickers, held, by_ticker, session, skipped)
         run = _evaluate_once(store, definition, listed, pinned, session, moment)
         anchored = _retry(store, retries, session)
+    bars = await stock_bars(store, moment, session, lock=lock)
 
     report = StockSweepReport(
         at=moment,
@@ -212,6 +220,7 @@ async def sweep_stocks(
         retried=len(retries),
         anchored=anchored,
         run=run,
+        bars=bars,
     )
     log.info(
         "stock sweep %s: listed %d, held %d, resolved %d, unresolved %d, skipped %d, "

@@ -33,8 +33,8 @@ than for its whole run, which is long, so a sweep or backup waiting for the lock
 one coin's write.
 
 `stock_sweep` (`cointoss.stocks`) evaluates the reserved `yahoo-industries` universe from Yahoo's
-industry lists and resolves their tickers through OpenFIGI, on its own trigger on weekdays after
-the US close, 22:30 UTC by default. It is idempotent within a US session, and like the backfill
+industry lists, resolves their tickers through OpenFIGI and fetches the stocks' bars from Yahoo
+(`cointoss.stock_bars`), on its own trigger on weekdays after the US close, 22:30 UTC by default. It is idempotent within a US session, and like the backfill
 it fetches outside the sweep lock and takes it for its writes, since its OpenFIGI calls are
 paced to minutes on a first run.
 

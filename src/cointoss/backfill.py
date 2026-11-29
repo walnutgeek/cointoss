@@ -2,7 +2,7 @@
 
 The daily sweep writes one CoinGecko bar per coin per day, and only within the bar window, so a
 day the machine was down or swept late has no bar, and nothing before the first sweep has one.
-`backfill` fills those dates for every Instrument that has ever been a member of any universe
+`backfill` fills those dates for every coin that has ever been a member of any universe
 (folded through Supersession), from two sources:
 
 - CoinGecko `market_chart` over the last `days` days (90 to 365, the free tier's reach). Each
@@ -25,8 +25,13 @@ stores nothing, and is tried again on the next backfill. A ticker whose Yahoo re
 Instrument already holds is refused too: recording it would be read as evidence the two are one
 coin, and supersede one of them.
 
-Only dates with no stored bar from the source are written, so no stored bar is overwritten and
-no Restatement is filed. Membership is not backfilled: `record_membership` refuses a date
+Stocks are not filled here but by `cointoss.stock_bars` (#40), as the stock sweep fills them,
+for the latest US session closed: a new stock's whole history, the rest from their latest stored
+bar, and a whole history again after a split or dividend. Running it here too fills the bars of
+a stock sweep that did not run, or ran before the bars were written.
+
+For coins, only dates with no stored bar from the source are written, so no stored bar is
+overwritten and no Restatement is filed. Membership is not backfilled: `record_membership` refuses a date
 earlier than the latest Evaluation Run.
 
 Network fetches run outside the sweep lock and each write inside it, through the `lock` the
@@ -71,6 +76,8 @@ from cointoss.prices import (
 )
 from cointoss.sources.coingecko import MARKET_CHART_MAX_DAYS, CoinGeckoClient, MarketChart
 from cointoss.sources.yahoofinance import NoSuchTicker, get_prices, search_pairs
+from cointoss.stock_bars import StockBarsReport, stock_bars
+from cointoss.stocks import session_date
 from cointoss.store import Store
 
 __all__ = [
@@ -140,7 +147,8 @@ class BackfillReport(BaseModel):
     `paired` are the Instruments whose Yahoo pair was accepted this run; `rejected` maps an
     Instrument whose pair was tried and refused, or has no Yahoo history, to why. `failed` maps
     an Instrument to a fetch that failed, which leaves its dates for the next run. `skipped`
-    maps a target that cannot be backfilled -- not a coin, or with no CoinGecko id -- to why.
+    maps a coin that cannot be backfilled, with no CoinGecko id, to why. `targets` counts the
+    coins; `stocks` is what the stock path did.
     """
 
     model_config: ClassVar[ConfigDict] = ConfigDict(frozen=True)
@@ -154,6 +162,7 @@ class BackfillReport(BaseModel):
     rejected: dict[InstrumentId, str]
     failed: dict[InstrumentId, str]
     skipped: dict[InstrumentId, str]
+    stocks: StockBarsReport
 
 
 def median_disagreement(
@@ -186,10 +195,10 @@ async def backfill(
     coingecko: CoinGeckoClient | None = None,
     lock: WriteLock | None = None,
 ) -> BackfillReport:
-    """Fill every missing CoinGecko and Yahoo date for every Instrument ever a member.
+    """Fill every missing CoinGecko and Yahoo date for every coin ever a member, then stock bars.
 
     `at` is the moment of the run: its UTC date is today, the first date no Yahoo bar is written
-    for, and it stamps the bars' `fetched_at`. `lock` is entered around each write. Raises
+    for a coin, and it stamps the bars' `fetched_at`. `lock` is entered around each write. Raises
     `ValueError` for a `days` outside `MIN_DAYS` to `MARKET_CHART_MAX_DAYS`, before anything
     is fetched. See the module docstring for what is written and how a coin is paired.
     """
@@ -205,6 +214,7 @@ async def backfill(
     targets = _targets(store)
     for instrument in targets:
         await run.instrument(instrument, days)
+    stocks = await stock_bars(store, moment, session_date(moment), lock=run.lock)
     log.info(
         "backfill %s: %d targets, %d CoinGecko bars, %d Yahoo bars, paired %s, rejected %d",
         moment.date(),
@@ -224,14 +234,16 @@ async def backfill(
         rejected=run.rejected,
         failed=run.failed,
         skipped=run.skipped,
+        stocks=stocks,
     )
 
 
 def _targets(store: Store) -> list[Instrument]:
-    """Every survivor that has ever been a member of any universe, in mint order."""
+    """Every coin survivor that has ever been a member of any universe, in mint order."""
     ever = {i.instrument_id for i in store.membership_intervals(date.min, date.max)}
     loaded = [store.load_instrument(i) for i in ever]
-    return sorted((i for i in loaded if i is not None), key=lambda i: i.mint_seq)
+    coins = (i for i in loaded if i is not None and i.type is InstrumentType.CRYPTO)
+    return sorted(coins, key=lambda i: i.mint_seq)
 
 
 def _reason(exc: Exception) -> str:
@@ -276,9 +288,6 @@ class _Run:
         self._last_yahoo = float("-inf")
 
     async def instrument(self, instrument: Instrument, days: int) -> None:
-        if instrument.type is not InstrumentType.CRYPTO:
-            self.skipped[instrument.id] = f"a {instrument.type}, not a coin"
-            return
         coin_id = instrument.provider_id(Source.COINGECKO)
         if coin_id is None:
             log.warning("backfill: %s has no CoinGecko id; skipped", instrument.id)

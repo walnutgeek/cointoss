@@ -301,6 +301,67 @@ def test_split_dated_before_the_bar_does_not_excuse_a_change():
     assert {r.field for r in detected} == {"open", "high", "low", "close", "adj_close", "volume"}
 
 
+DIVIDEND_DATE = date(2024, 6, 11)
+
+
+def dividend(when: date = DIVIDEND_DATE) -> CorporateAction:
+    return CorporateAction(
+        instrument_id=NVDA,
+        source=Source.YAHOO,
+        action_date=when,
+        kind=CorporateActionKind.DIVIDEND,
+        value=0.01,
+    )
+
+
+def pre_dividend_vintage(bar: Bar) -> Bar:
+    """What Yahoo reported before the dividend lowered every earlier `adj_close`."""
+    assert bar.adj_close is not None
+    return bar.model_copy(update={"adj_close": bar.adj_close / 0.9999, "fetched_at": FETCHED})
+
+
+def test_a_dividend_after_the_bar_explains_a_lower_adj_close():
+    bars, _ = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
+    before = [b for b in bars if b.bar_date < DIVIDEND_DATE]
+    for bar in before:
+        incoming = bar.model_copy(update={"fetched_at": REFETCHED})
+        assert detect_restatements(pre_dividend_vintage(bar), incoming, [dividend()]) == []
+
+
+def test_a_dividend_and_a_split_after_the_bar_explain_both_rescales_together():
+    bars, _ = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
+    first = bars[0]
+    stored = pre_dividend_vintage(pre_split_vintage(first))
+    incoming = first.model_copy(update={"fetched_at": REFETCHED})
+    assert detect_restatements(stored, incoming, [split(), dividend()]) == []
+
+
+def test_an_adj_close_change_is_not_explained_by_a_dividend_on_or_before_the_bar():
+    bars, _ = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
+    on = next(b for b in bars if b.bar_date == DIVIDEND_DATE)
+    incoming = on.model_copy(update={"fetched_at": REFETCHED})
+    detected = detect_restatements(pre_dividend_vintage(on), incoming, [dividend()])
+    assert [r.field for r in detected] == ["adj_close"]
+
+
+def test_a_dividend_does_not_explain_a_higher_adj_close_or_one_beside_a_changed_close():
+    bars, _ = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
+    first = bars[0]
+    assert first.adj_close is not None
+    raised = first.model_copy(update={"adj_close": first.adj_close * 1.01, "fetched_at": REFETCHED})
+    assert [r.field for r in detect_restatements(first, raised, [dividend()])] == ["adj_close"]
+
+    both = first.model_copy(
+        update={
+            "close": first.close * 0.98,
+            "adj_close": first.adj_close * 0.98,
+            "fetched_at": REFETCHED,
+        }
+    )
+    detected = detect_restatements(first, both, [dividend()])
+    assert [r.field for r in detected] == ["close", "adj_close"]
+
+
 def test_comparing_two_different_bars_is_refused():
     """Two vintages of one bar, or nothing: a key mismatch is a caller bug, not a restatement."""
     bars, _ = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)

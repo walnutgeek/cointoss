@@ -207,6 +207,12 @@ weekdays, after the US close; an existing `woodglue.yaml` needs the trigger adde
 minutes without a key; set `OPENFIGI_API_KEY` in the service's environment for larger batches
 and a higher rate. Tickers OpenFIGI does not know are kept unresolved and retried each run.
 
+Each run then fetches the stocks' daily bars from Yahoo: the whole history of a stock new to
+it, and a trailing ten-day window for the rest, reaching back to a stock's latest stored bar
+after a long downtime. A split or dividend in the window re-fetches the stock's whole history
+and overwrites it. A stock that leaves every universe keeps its bars until 30 days pass with
+none. `cointoss backfill` runs the same fetch, for a stock sweep that did not run.
+
 ## Where the data lives
 
 The data directory is `--data-dir`, else `$COINTOSS_HOME`, else `~/.local/share/cointoss`.

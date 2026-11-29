@@ -1968,6 +1968,22 @@ class Store:
         )
         return {InstrumentId(row[0]) for row in cursor.fetchall()}
 
+    def latest_bar_dates(self, source: Source) -> dict[InstrumentId, date]:
+        """Each survivor's latest bar date from `source`, as stamped; absent with no bar.
+
+        Folded: a bar stored under a superseded Instrument counts for its survivor.
+        """
+        cursor = self.conn.cursor()
+        execute_sql(
+            cursor,
+            f"{_fold_cte()} SELECT s.instrument_id, MAX(b.bar_date) FROM Bar b "
+            "JOIN fold f ON f.member_row = b.instrument "
+            "JOIN Instrument s ON s.instrument_row_id = f.survivor_row "
+            "WHERE b.source = ? GROUP BY s.instrument_id",
+            (source.value,),
+        )
+        return {InstrumentId(i): date.fromisoformat(d) for i, d in cursor.fetchall()}
+
     def latest_bar_date(self) -> date | None:
         """The latest date any bar is stored for, from any source; None before the first."""
         cursor = self.conn.cursor()

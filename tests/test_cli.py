@@ -267,9 +267,11 @@ def test_backfill_reports_what_it_filled(home: Path, capsys: pytest.CaptureFixtu
         code, out = run(capsys, "backfill", "--data-dir", str(home), "--days", "90")
     assert code == 0, out
     # No sweep has run, so no Instrument has been a member yet.
-    assert out.strip().endswith(
-        "backfill 2026-09-30 over 90 days: 0 Instruments, 0 CoinGecko bars, 0 Yahoo bars"
-    )
+    assert out.strip().splitlines()[-2:] == [
+        "backfill 2026-09-30 over 90 days: 0 coins, 0 CoinGecko bars, 0 Yahoo bars",
+        "stock bars 2026-09-29: 0 stocks, 0 whole histories, 0 bars, 0 corporate actions, "
+        "0 restatements",
+    ]
 
 
 @pytest.mark.parametrize(("days", "init", "message"), [("30", True, "90"), ("90", False, "init")])
@@ -332,6 +334,7 @@ def test_sweep_stocks_reports_the_session_and_status_shows_it(
     assert "stock sweep 2026-11-27" in out
     assert "listed 47, 0 held, 45 resolved, 2 unresolved, 0 skipped" in out
     assert "yahoo-industries: changed, +47 -0" in out
+    assert "stock bars 2026-11-27: 47 stocks, 47 whole histories, 94 bars" in out
 
     with stock_sources(), patch("cointoss.app.utcnow", return_value=friday + timedelta(days=1)):
         code, out = run(capsys, "sweep-stocks", "--data-dir", str(home))

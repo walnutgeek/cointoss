@@ -3,17 +3,20 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 from pathlib import Path
 from unittest.mock import patch
 
 import pandas as pd
 import pytest
 
+from cointoss import FrameData
 from cointoss.sources.yahoofinance import (
     IndustryList,
     IndustryListing,
     NoSuchTicker,
     get_prices,
+    get_prices_batch,
     industry_companies,
     industry_listings,
     search_pairs,
@@ -125,3 +128,49 @@ def test_an_industry_that_fails_to_load_raises_rather_than_naming_nobody():
         pytest.raises(LookupError, match="no data"),
     ):
         industry_companies("semiconductors")
+
+
+# -- Batched daily history, against a `yf.download` recorded on 2026-11-29 --
+
+
+def recorded_download() -> pd.DataFrame:
+    """The recorded batch: NVDA, AAPL (a dividend on 2026-11-12) and ZZQXV, which Yahoo lacks."""
+    raw = json.loads((DATA / "yahoo_download_batch.json").read_text())
+    return pd.DataFrame(
+        raw["data"],
+        index=pd.DatetimeIndex(raw["index"], name="Date"),
+        columns=pd.MultiIndex.from_tuples([tuple(c) for c in raw["columns"]]),
+    )
+
+
+def test_a_batch_splits_into_one_frame_per_ticker_and_no_such_ticker_for_one_without_history():
+    with patch("cointoss.sources.yahoofinance.yf.download", return_value=recorded_download()) as d:
+        frames = get_prices_batch(["NVDA", "AAPL", "ZZQXV"], start=date(2026, 11, 3))
+    assert d.call_args.args == (["NVDA", "AAPL", "ZZQXV"],)
+    assert d.call_args.kwargs["start"] == "2026-11-03"
+    assert d.call_args.kwargs["auto_adjust"] is False and d.call_args.kwargs["actions"] is True
+    assert list(frames) == ["NVDA", "AAPL", "ZZQXV"]
+    missing = frames["ZZQXV"]
+    assert isinstance(missing, NoSuchTicker) and missing.ticker == "ZZQXV"
+    aapl = frames["AAPL"]
+    assert isinstance(aapl, FrameData)
+    assert aapl.columns[:2] == ["date", "Open"] and "Dividends" in aapl.columns
+    dividends = aapl.columns.index("Dividends")
+    assert [(r[0], r[dividends]) for r in aapl.data if r[dividends]] == [("2026-11-12", 0.27)]
+    assert aapl.data[0][0] == "2026-11-03"
+
+
+def test_a_batch_drops_the_sessions_a_ticker_has_no_close_for():
+    frame = recorded_download()
+    frame.loc[frame.index[0], ("NVDA", "Close")] = float("nan")
+    with patch("cointoss.sources.yahoofinance.yf.download", return_value=frame):
+        nvda = get_prices_batch(["NVDA"], period="max")["NVDA"]
+    assert isinstance(nvda, FrameData)
+    assert nvda.data[0][0] == "2026-11-04"
+
+
+def test_a_batch_asks_for_a_period_or_a_start_and_not_both():
+    with pytest.raises(ValueError, match="period or start"):
+        get_prices_batch(["NVDA"], period="max", start=date(2026, 11, 3))
+    with pytest.raises(ValueError, match="period or start"):
+        get_prices_batch(["NVDA"])

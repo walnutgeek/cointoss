@@ -401,6 +401,22 @@ def _unchanged(old: float | None, new: float | None, factor: float) -> bool:
     return math.isclose(new, old * factor, rel_tol=RELATIVE_TOLERANCE, abs_tol=0.0)
 
 
+def _dividend_lowered(stored: Bar, incoming: Bar) -> bool:
+    """Whether `adj_close` fell relative to `close`, as a newly known dividend lowers it.
+
+    Yahoo's `adj_close` is `close` times the product of a factor below one for each dividend
+    after the bar, so a new dividend can only shrink that ratio. Taken against `close`, which
+    leaves a split's rescale out of it.
+    """
+    if stored.adj_close is None or incoming.adj_close is None:
+        return False
+    if stored.close == 0 or incoming.close == 0:
+        return False
+    old = stored.adj_close / stored.close
+    new = incoming.adj_close / incoming.close
+    return new <= old * (1 + RELATIVE_TOLERANCE)
+
+
 def detect_restatements(
     stored: Bar,
     incoming: Bar,
@@ -414,7 +430,9 @@ def detect_restatements(
     A split rescales prices down by its cumulative ratio and volume up by the same ratio, so a
     re-fetch across one rewrites every earlier bar. That is the expected shape of the change,
     not an anomaly, and it is accepted silently. So is a difference within
-    `RELATIVE_TOLERANCE`. What remains -- a value that is neither where it was nor where the
+    `RELATIVE_TOLERANCE`, and an `adj_close` lowered relative to an explained `close` when a
+    dividend is dated after the bar: Yahoo lowers every earlier `adj_close` for a new dividend.
+    A dividend explains no rise and no move beside an unexplained `close`. What remains -- a value that is neither where it was nor where the
     split would have put it -- is the Restatement.
 
     `detected_at` is taken from the incoming bar's `fetched_at`: the change became visible at
@@ -440,6 +458,10 @@ def detect_restatements(
         raise BarKeyMismatch(f"{stored.key} and {incoming.key} are not two vintages of one bar")
 
     price_factor = split_factor_after(actions, stored.bar_date)
+    dividend_after = any(
+        a.kind is CorporateActionKind.DIVIDEND and a.action_date > stored.bar_date for a in actions
+    )
+    close_explained = _unchanged(stored.close, incoming.close, 1.0 / price_factor)
     changes: list[Restatement] = []
     for field in (*PRICE_FIELDS, "volume"):
         old: float | None = getattr(stored, field)
@@ -447,6 +469,13 @@ def detect_restatements(
         # A split divides prices and multiplies volume, so the shares outstanding still trade.
         factor = 1.0 / price_factor if field != "volume" else price_factor
         if _unchanged(old, new, factor):
+            continue
+        if (
+            field == "adj_close"
+            and dividend_after
+            and close_explained
+            and _dividend_lowered(stored, incoming)
+        ):
             continue
         changes.append(
             Restatement(

@@ -26,6 +26,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from cointoss import FrameData
 from cointoss.ingest import figi_attempts, figi_job, pin_with_attempt
 from cointoss.instrument import (
     ExternalReference,
@@ -89,6 +90,13 @@ def figi_http(answers: dict[str, Any]) -> MagicMock:
     return client
 
 
+def yahoo_bars(tickers: list[str], **_: object) -> dict[str, FrameData]:
+    """`get_prices_batch` answering every ticker with two sessions of history."""
+    columns = ["date", "Open", "High", "Low", "Close", "Adj Close", "Volume"]
+    rows = [[d, 10.0, 11.0, 9.0, 10.5, 10.5, 1e6] for d in ("2026-11-26", "2026-11-27")]
+    return {t: FrameData(columns=columns, data=rows) for t in tickers}
+
+
 def sent(client: MagicMock) -> list[str]:
     return [j["idValue"] for c in client.fetch.call_args_list for j in json.loads(c.kwargs["body"])]
 
@@ -101,6 +109,8 @@ def unpaced(*, rate_limit_retries: int = 0) -> OpenFigiClient:
 def sources(answers: dict[str, Any] | None = None) -> Iterator[tuple[MagicMock, MagicMock]]:
     """Yahoo and OpenFIGI answering from the recordings; yields both mocks.
 
+    Yahoo's daily history is `yahoo_bars`, two sessions for every ticker.
+
     The sweep's own OpenFIGI client is built unpaced, so a test does not wait out the rate limit.
     """
     client = figi_http(recorded_figi() if answers is None else answers)
@@ -108,6 +118,8 @@ def sources(answers: dict[str, Any] | None = None) -> Iterator[tuple[MagicMock, 
         patch("yfinance.data.YfData.get_raw_json", side_effect=yahoo) as listings,
         patch("cointoss.sources.openfigi.AsyncHTTPClient", return_value=client),
         patch("cointoss.stocks.OpenFigiClient", side_effect=unpaced),
+        patch("cointoss.stock_bars.get_prices_batch", side_effect=yahoo_bars),
+        patch("cointoss.stock_bars.YAHOO_INTERVAL", 0.0),
     ):
         yield listings, client
 
@@ -123,7 +135,14 @@ async def run(store: Store, at: datetime, **kwargs: Any) -> StockSweepReport:
 
 
 def table_counts(store: Store) -> dict[str, int]:
-    tables = ["Instrument", "TickerRecord", "UniverseMembership", "UniverseEntry", "EvaluationRun"]
+    tables = [
+        "Instrument",
+        "TickerRecord",
+        "UniverseMembership",
+        "UniverseEntry",
+        "EvaluationRun",
+        "Bar",
+    ]
     return {t: store.conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in tables}
 
 
@@ -157,6 +176,12 @@ async def test_a_first_run_mints_the_listed_stocks_and_records_one_run(store: St
     assert ExternalReference.composite_figi("BBG000BBJQV0") in nvda.references
     assert [(r.source, r.symbol, r.valid_from) for r in nvda.ticker_history] == [
         (Source.YAHOO, "NVDA", session)
+    ]
+    assert report.bars is not None
+    assert (report.bars.targets, len(report.bars.full), report.bars.bars) == (47, 47, 94)
+    assert [b.bar_date for b in store.bars_for(NVDA, date.min, date.max)] == [
+        date(2026, 11, 26),
+        session,
     ]
     for waiting in (QRVO, SKYT):
         instrument = store.load_instrument(waiting)
@@ -244,7 +269,10 @@ async def test_every_fetch_happens_before_the_lock_and_every_write_inside_it(sto
             yield
 
         await run(store, FRIDAY, lock=lock)
-    assert entered == [dict.fromkeys(entered[0], 0)]
+    # The membership's writes, then the one batch of bars, each after its fetches.
+    assert len(entered) == 2
+    assert entered[0] == dict.fromkeys(entered[0], 0)
+    assert store.conn.execute("SELECT COUNT(*) FROM Bar").fetchone()[0] == 94
 
 
 # -- The golden file --

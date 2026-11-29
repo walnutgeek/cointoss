@@ -3,7 +3,7 @@
     cointoss init     [--data-dir D] [--systemd [--unit NAME]] [--port N] [--schedule CRON]
                                                    create the instance, idempotently
     cointoss sweep    [--data-dir D] [--force]
-    cointoss backfill [--data-dir D] [--days N]    fill dates with no stored bar
+    cointoss backfill [--data-dir D] [--days N]    fill dates with no stored bar, stocks too
     cointoss sweep-stocks [--data-dir D] [--force] evaluate yahoo-industries for the last session
     cointoss status   [--data-dir D]
     cointoss token    [--data-dir D]               print the JSON-RPC bearer token
@@ -42,9 +42,10 @@ step of its own.
 run's idempotency rule and takes the same lock, but without waiting for it. It records
 CoinGecko's current listing for today (UTC), so it has no date to choose; a missed past day is
 history backfill: `backfill` calls the fragment's `backfill` node, waiting for the sweep lock
-before each write as the scheduled one does. `sweep-stocks` calls the fragment's `stock_sweep`
-node the same way: it evaluates `yahoo-industries` for the latest US session closed, and waits
-for the sweep lock before its writes. `init` reports a kept `woodglue.yaml` that lacks the
+before each write as the scheduled one does, and fills stock bars as the stock sweep does.
+`sweep-stocks` calls the fragment's `stock_sweep` node the same way: it evaluates
+`yahoo-industries` for the latest US session closed and fetches the stocks' bars, and waits for
+the sweep lock before its writes. `init` reports a kept `woodglue.yaml` that lacks the
 `backfill` or `stock_sweep` trigger, with the entry to add.
 
 `backup` and `restore` are described in `cointoss.backup`. `backup` runs beside a serving
@@ -132,6 +133,7 @@ from cointoss.instrument import Source
 from cointoss.portfolio import PORTFOLIO_HELD, PortfolioKind, TradeKind
 from cointoss.prices import as_utc
 from cointoss.sources.coingecko import MARKET_CHART_MAX_DAYS
+from cointoss.stock_bars import StockBarsReport
 from cointoss.stocks import YAHOO_INDUSTRIES, session_date
 from cointoss.store import Store, UnknownUniverse
 from cointoss.universe import UniverseError
@@ -592,9 +594,10 @@ def cmd_backfill(data_dir: Path, days: int) -> int:
     except SweepInProgress as exc:
         raise CliError(f"{exc}; backfill stopped") from exc
     print(
-        f"backfill {report.at.date()} over {report.days} days: {report.targets} Instruments, "
+        f"backfill {report.at.date()} over {report.days} days: {report.targets} coins, "
         f"{report.coingecko_bars} CoinGecko bars, {report.yahoo_bars} Yahoo bars"
     )
+    _print_stock_bars(report.stocks)
     for instrument_id in report.paired:
         print(f"  {instrument_id}: paired with Yahoo")
     for label, why_by_id in (
@@ -628,7 +631,20 @@ def cmd_sweep_stocks(data_dir: Path, force: bool) -> int:
         print(f"  {run.definition}: {run.outcome}, +{run.n_admitted} -{run.n_dropped}")
     for ticker, why in sorted(report.skipped.items()):
         print(f"  {ticker}: skipped {why}")
+    if report.bars is not None:
+        _print_stock_bars(report.bars)
     return 0
+
+
+def _print_stock_bars(report: StockBarsReport) -> None:
+    print(
+        f"stock bars {report.session}: {report.targets} stocks, {len(report.full)} whole "
+        f"histories, {report.bars} bars, {report.actions} corporate actions, "
+        f"{report.restatements} restatements"
+    )
+    for label, why_by_id in (("FAILED", report.failed), ("skipped", report.skipped)):
+        for instrument_id, why in sorted(why_by_id.items()):
+            print(f"  {instrument_id}: {label} {why}")
 
 
 def _server(data_dir: Path) -> tuple[int | None, str]:

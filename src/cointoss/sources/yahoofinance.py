@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import re
+from datetime import date
 from enum import StrEnum
 from typing import Any, ClassVar, Literal, cast
 
+import pandas as pd
 import yfinance as yf
 from lythonic.compose.namespace import nsnode, require_cache
 from pydantic import BaseModel, ConfigDict
@@ -40,6 +42,56 @@ def get_prices(ticker: str, period: YfPeriod = "max") -> FrameData:
     dd: list[str] = list(map(str, df.index.date))  # pyright: ignore[reportAttributeAccessIssue,reportUnknownArgumentType]
     df.insert(loc=0, column="date", value=dd)  # pyright: ignore
     return FrameData.pd.from_frame(df)
+
+
+def get_prices_batch(
+    tickers: list[str], *, period: YfPeriod | None = None, start: date | None = None
+) -> dict[str, FrameData | NoSuchTicker]:
+    """Each ticker's daily history from one `yf.download`, from `start` or over `period`.
+
+    Each frame is shaped as `get_prices` shapes one: a `date` column, then Yahoo's columns,
+    `auto_adjust=False` with the action columns, and only the sessions the ticker has a close
+    for, since the batch's index is the union of every ticker's sessions. A ticker with no
+    close at all is `NoSuchTicker`: yfinance logs a failed download and leaves its columns
+    empty, so an unknown ticker and a failed fetch look alike. Not cached: a daily window must
+    be fetched fresh. Fetches the tickers one after another, so a caller pacing batches paces
+    the requests.
+    """
+    if (period is None) == (start is None):
+        raise ValueError("ask for a period or start, and not both")
+    when: dict[str, Any] = {"period": period} if start is None else {"start": start.isoformat()}
+    download = cast(Any, yf.download)
+    df = cast(
+        pd.DataFrame | None,
+        download(
+            tickers,
+            interval="1d",
+            auto_adjust=False,
+            actions=True,
+            group_by="ticker",
+            multi_level_index=True,
+            progress=False,
+            threads=False,
+            timeout=10,
+            **when,
+        ),
+    )
+    held = set[str]() if df is None else {str(t) for t in cast(Any, df.columns).get_level_values(0)}
+    frames: dict[str, FrameData | NoSuchTicker] = {}
+    for ticker in tickers:
+        if df is None or ticker not in held:
+            frames[ticker] = NoSuchTicker(ticker)
+            continue
+        one = cast(pd.DataFrame, df[ticker])
+        one = cast(pd.DataFrame, one[one["Close"].notna()]).copy()
+        if one.empty:
+            frames[ticker] = NoSuchTicker(ticker)
+            continue
+        one.columns.name = None
+        dates = [str(d) for d in cast(Any, one.index).date]
+        one.insert(loc=0, column="date", value=dates)  # pyright: ignore[reportUnknownMemberType]
+        frames[ticker] = FrameData.pd.from_frame(one)
+    return frames
 
 
 def search_pairs(symbol: str) -> list[str]:
