@@ -349,3 +349,24 @@ async def test_the_backfill_fills_stock_bars_for_the_latest_session_closed(
     assert report.targets == 0
     assert report.stocks.session == friday and report.stocks.full == [AAA]
     assert max(yahoo_bars(store, AAA)) == friday
+
+
+async def test_stocks_with_differing_latest_bars_share_one_batch(store: Store, yahoo: FakeYahoo):
+    stocks(store, "AAA", "BBB")
+    members(store, date(2026, 10, 1), AAA)
+    await run(store, yahoo, date(2026, 10, 1))
+    members(store, date(2026, 10, 8), AAA, BBB)
+    # Yahoo fails AAA that day, so its latest bar stays a week behind BBB's.
+    yahoo.listed["AAA"].delisted = date(2026, 10, 1)
+    await run(store, yahoo, date(2026, 10, 8))
+    yahoo.listed["AAA"].delisted = None
+
+    session = date(2026, 11, 2)
+    report = await run(store, yahoo, session)
+
+    assert yahoo.calls[-1] == (["AAA", "BBB"], None, date(2026, 10, 1))
+    assert report.bars == len(weekdays(date(2026, 10, 2), session)) + len(
+        weekdays(date(2026, 10, 9), session)
+    )
+    for instrument_id in (AAA, BBB):
+        assert sorted(yahoo_bars(store, instrument_id)) == weekdays(FIRST, session)

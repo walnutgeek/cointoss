@@ -98,7 +98,7 @@ class StockBarsReport(BaseModel):
 class _Target:
     instrument_id: InstrumentId
     ticker: str
-    last: date | None
+    last_bar: date | None
 
 
 async def stock_bars(
@@ -114,21 +114,20 @@ async def stock_bars(
     """
     run = _Run(store, as_utc(at), session, lock or nullcontext)
     targets, skipped = _targets(store, session)
-    new = [t for t in targets if t.last is None]
-    by_start: dict[date, list[_Target]] = {}
     window_start = session - timedelta(days=WINDOW_DAYS)
-    for target in targets:
-        if target.last is None:
-            continue
-        start = min(window_start, target.last)
-        by_start.setdefault(start, []).append(target)
-
-    await run.full(new)
+    starts = {
+        t.instrument_id: min(window_start, t.last_bar) for t in targets if t.last_bar is not None
+    }
+    await run.full([t for t in targets if t.last_bar is None])
     rescaled: list[_Target] = []
-    for start, group in sorted(by_start.items()):
-        for batch in _batches(group):
-            frames = await run.fetch(batch, start=start)
-            rescaled += await run.window(batch, frames)
+    # Ordered by start and asked from each batch's earliest, so differing starts after a
+    # downtime still batch; a window reaching back further than needed writes nothing extra.
+    held = sorted(
+        (t for t in targets if t.instrument_id in starts), key=lambda t: starts[t.instrument_id]
+    )
+    for batch in _batches(held):
+        frames = await run.fetch(batch, start=starts[batch[0].instrument_id])
+        rescaled += await run.window(batch, frames)
     await run.full(rescaled)
 
     report = StockBarsReport(
@@ -316,6 +315,7 @@ class _Run:
                     )
                 }
                 missing += [b for b in bars if b.bar_date not in held]
+            # Only sessions not stored are written, so nothing is compared and none restated.
             if missing:
                 self.store.upsert_bars(missing)
         self.bars += len(missing)

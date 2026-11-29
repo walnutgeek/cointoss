@@ -430,10 +430,12 @@ def detect_restatements(
     A split rescales prices down by its cumulative ratio and volume up by the same ratio, so a
     re-fetch across one rewrites every earlier bar. That is the expected shape of the change,
     not an anomaly, and it is accepted silently. So is a difference within
-    `RELATIVE_TOLERANCE`, and an `adj_close` lowered relative to an explained `close` when a
-    dividend is dated after the bar: Yahoo lowers every earlier `adj_close` for a new dividend.
-    A dividend explains no rise and no move beside an unexplained `close`. What remains -- a value that is neither where it was nor where the
+    `RELATIVE_TOLERANCE`. What remains -- a value that is neither where it was nor where the
     split would have put it -- is the Restatement.
+
+    One exception: Yahoo lowers every earlier `adj_close` for a new dividend, so an `adj_close`
+    lowered relative to an explained `close` is accepted when a dividend is dated after the bar.
+    A dividend explains no rise, and no move beside an unexplained `close`.
 
     `detected_at` is taken from the incoming bar's `fetched_at`: the change became visible at
     the fetch that carried it, and the module holds no clock of its own.
