@@ -163,6 +163,47 @@ The admin can open it. Anyone else needs a Role with `view ui:explore` and `call
 JSON-RPC, firing its trigger needs `trigger cointoss`, and the portfolio writes need
 `write cointoss`, which the `portfolio` Role holds and no `call` pattern reaches.
 
+## Notebook
+
+On dev, JupyterLab can run beside the explorer at `/ui/notebook/`, for questions the explorer's
+widgets do not anticipate. It needs the `notebook` extra (JupyterLab, pandas, matplotlib),
+which the `ui` extra does not include:
+
+```bash
+uv sync --extra notebook   # or `make install`, which installs every extra
+uv run cointoss init       # prints the entry below when JupyterLab is installed
+```
+
+`init` never adds it: a kernel runs any code as the service user. Add the entry it prints
+under `uis:` in `woodglue.yaml` and restart:
+
+```yaml
+uis:
+  notebook:
+    command:
+    - /path/to/.venv/bin/python
+    - -m
+    - cointoss.notebook
+    - --port={port}
+    - --base-path={base_path}
+    label: Notebook
+    grants: [call cointoss]
+```
+
+woodglue runs it, fills in the port and `/ui/notebook`, and proxies to it once the viewer is
+signed in. JupyterLab listens on 127.0.0.1 with its own token and password off. Only the admin
+should open it: give no other Role `view ui:notebook` (or `view ui:*`); `init` warns of one.
+Notebooks live in `notebooks/` in the data directory, starting with `cointoss-starter.ipynb`.
+
+A kernel reads through the Dataset API, never `cointoss.db`, as the instance's admin unless
+`$COINTOSS_URL` and `$COINTOSS_TOKEN` say otherwise:
+
+```python
+from cointoss.client import datasets, frame
+
+frame("bars", start="2026-01-01", end="2026-03-31", instruments=["crypto.native.btc"])
+```
+
 ## Pause the daily sweep
 
 ```bash

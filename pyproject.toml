@@ -46,6 +46,11 @@ ui = [
     "pandas>=2.2",
     "streamlit>=1.40",
 ]
+notebook = [
+    "jupyterlab>=4.5",
+    "matplotlib>=3.9",
+    "pandas>=2.2",
+]
 
 
 # [tool.uv.sources]
@@ -134,7 +139,8 @@ ignore = [
 
 [tool.basedpyright]
 include = ["src", "tests", "devtools"]
-exclude = ["tests/data"]
+# The starter notebook is a user's to edit, not checked code; its test runs it.
+exclude = ["tests/data", "src/cointoss/*.ipynb"]
 reportIgnoreCommentWithoutRule = false
 reportUnnecessaryTypeIgnoreComment = false
 reportMissingTypeStubs = false

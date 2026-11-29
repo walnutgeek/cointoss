@@ -57,6 +57,8 @@ def market(at: datetime = AT) -> Iterator[MagicMock]:
 @pytest.fixture
 def home(monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     monkeypatch.delenv(HOME_ENV, raising=False)
+    # The notebook's report is `tests/test_notebook.py`'s; here it would only add output.
+    monkeypatch.setattr("cointoss.cli.jupyterlab_installed", lambda: False)
     with TemporaryDirectory() as tmp:
         yield Path(tmp) / "instance"
 

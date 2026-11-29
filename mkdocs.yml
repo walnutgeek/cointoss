@@ -124,6 +124,8 @@ nav:
           - cointoss.app: reference/app.md
           - cointoss.datasets: reference/datasets.md
           - cointoss.explorer: reference/explorer.md
+          - cointoss.client: reference/client.md
+          - cointoss.notebook: reference/notebook.md
           - cointoss.cli: reference/cli.md
   - Releases:
       - v0.0.4: release_notes/v0.0.4.md

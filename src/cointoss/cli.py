@@ -30,6 +30,10 @@ install, since woodglue resolves a relative `app` against the data directory. wo
 with its own Python, which is this environment's. A kept `woodglue.yaml` without it is reported
 with the entry to add, as a differing port is.
 
+JupyterLab (`cointoss.notebook`, the `notebook` extra) is never added: when it is installed
+and `woodglue.yaml` has no `uis.notebook`, `init` prints the entry to add by hand; when it is
+configured, `init` warns of a Role other than `admin` that may view it, or auth turned off.
+
 A second instance on the same host, such as a dev checkout beside an installed one, takes its
 own `--data-dir`, `--unit` and `--port`. Each unit names its own virtualenv's `bin`, which is why
 it is a plain unit per instance rather than a `cointoss@.service` template.
@@ -93,6 +97,7 @@ from lythonic.compose.engine import resolve_file
 from pydantic import ValidationError
 from ruamel.yaml import YAMLError as WoodglueYAMLError
 from tornado.httpclient import HTTPClientError
+from woodglue.access import ADMIN_ROLE, Action, allows
 from woodglue.auth_store import AuthStore
 from woodglue.client import WoodglueClient, WoodglueRpcError
 from woodglue.config import CONFIG_FILENAME as WOODGLUE_CONFIG
@@ -130,6 +135,8 @@ from cointoss.config import (
     resolve_data_dir,
 )
 from cointoss.instrument import Source
+from cointoss.notebook import NOTEBOOK_UI, jupyterlab_installed
+from cointoss.notebook import ui_entry as notebook_ui_entry
 from cointoss.portfolio import PORTFOLIO_HELD, PortfolioKind, TradeKind
 from cointoss.prices import as_utc
 from cointoss.sources.coingecko import MARKET_CHART_MAX_DAYS
@@ -138,7 +145,7 @@ from cointoss.stocks import YAHOO_INDUSTRIES, session_date
 from cointoss.store import Store, UnknownUniverse
 from cointoss.universe import UniverseError
 
-__all__ = ["main", "render_unit", "user_unit_dir"]
+__all__ = ["CliError", "Endpoint", "main", "render_unit", "resolve_endpoint", "user_unit_dir"]
 
 UNIT_TEMPLATE = "cointoss.service"
 DEFAULT_UNIT = "cointoss"
@@ -434,6 +441,7 @@ def cmd_init(
         "sweep stocks after each US close",
     )
     _report_explorer(data_dir, config, installed=explorer)
+    _report_notebook(config, installed=jupyterlab_installed())
     _report_portfolio_role(config)
 
     with Store(settings.db_path) as store:
@@ -525,6 +533,54 @@ def _report_explorer(data_dir: Path, config: WoodglueConfig, *, installed: bool)
         )
     else:
         print(f"explorer: /ui/{EXPLORE_UI}/")
+
+
+def _report_notebook(config: WoodglueConfig, *, installed: bool) -> None:
+    """Say whether `woodglue.yaml` serves JupyterLab, and what is unsafe or broken about it.
+
+    Never added by `init`, since a kernel runs any code as the service user: with JupyterLab
+    installed and no entry, the entry is printed to add by hand. A Role other than `admin` that
+    may view it, or auth turned off, is reported.
+    """
+    entry = config.uis.get(NOTEBOOK_UI)
+    if entry is None:
+        if installed:
+            print(
+                f"notebook: not served; to serve JupyterLab to the admin at /ui/{NOTEBOOK_UI}/, "
+                "add to woodglue.yaml:"
+            )
+            _print_snippet({"uis": {NOTEBOOK_UI: notebook_ui_entry()}})
+        return
+    if not installed:
+        print(
+            f"{WOODGLUE_CONFIG}: uis.{NOTEBOOK_UI} is configured but JupyterLab is not installed "
+            "here; install the `notebook` extra or remove the UI"
+        )
+        return
+    if entry.command and not Path(entry.command[0]).exists():
+        print(
+            f"{WOODGLUE_CONFIG}: uis.{NOTEBOOK_UI} runs {entry.command[0]}, which does not exist; "
+            f"this install's Python is {sys.executable}; edit it"
+        )
+        return
+    if not config.auth.enabled:
+        print(
+            f"warning: {WOODGLUE_CONFIG}: auth is disabled, so anyone reaching the server can run "
+            f"code in uis.{NOTEBOOK_UI}",
+            file=sys.stderr,
+        )
+    viewers = [
+        role
+        for role, grants in config.auth.resolved_roles().items()
+        if role != ADMIN_ROLE and allows(grants, Action.view, f"ui:{NOTEBOOK_UI}")
+    ]
+    if config.auth.enabled and viewers:
+        print(
+            f"warning: {WOODGLUE_CONFIG}: Role {', '.join(viewers)} may view uis.{NOTEBOOK_UI}, "
+            "which runs code as the service user; keep it to admin",
+            file=sys.stderr,
+        )
+    print(f"notebook: /ui/{NOTEBOOK_UI}/")
 
 
 def _warn_after_bar_window(schedule: str, bar_window: dt.timedelta) -> None:
@@ -774,8 +830,8 @@ class Endpoint(NamedTuple):
     token: str | None
 
 
-def _endpoint(data_dir: Path, url: str | None, token: str | None) -> Endpoint:
-    """Where the portfolio commands send their calls, and as whom.
+def resolve_endpoint(data_dir: Path, url: str | None, token: str | None) -> Endpoint:
+    """Where the portfolio commands and `cointoss.client` send their calls, and as whom.
 
     The URL is `--url`, else `$COINTOSS_URL`, else the local instance's `woodglue.yaml`. The
     token is `--token`, else `$COINTOSS_TOKEN`, else the local instance's admin token when
@@ -1014,10 +1070,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             case "restore":
                 cmd_restore(data_dir, args.src.expanduser().absolute())
             case "portfolio":
-                endpoint = _endpoint(data_dir, args.url, args.token)
+                endpoint = resolve_endpoint(data_dir, args.url, args.token)
                 cmd_portfolio_create(endpoint, args.name, args.kind, args.custodian)
             case "trade":
-                endpoint = _endpoint(data_dir, args.url, args.token)
+                endpoint = resolve_endpoint(data_dir, args.url, args.token)
                 if args.action == "add":
                     cmd_trade_add(
                         endpoint,
