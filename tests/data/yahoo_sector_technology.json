@@ -1,0 +1,2312 @@
+{
+ "data": {
+  "name": "Technology",
+  "symbol": "^YH311",
+  "key": "technology",
+  "topCompanies": [
+   {
+    "symbol": "AAPL",
+    "marketCap": {
+     "raw": 5210368658456,
+     "fmt": "5.21T",
+     "longFmt": "5,210,368,658,456"
+    },
+    "targetPrice": {
+     "raw": 345.631,
+     "fmt": "345.63"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.010432004,
+     "fmt": "1.04%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.00832449,
+     "fmt": "0.83%"
+    },
+    "rating": "Buy",
+    "name": "Apple Inc.",
+    "ytdReturn": {
+     "raw": 0.3188,
+     "fmt": "31.88%"
+    },
+    "fulldayChange": {
+     "raw": 3.7094116,
+     "fmt": "3.71"
+    },
+    "fulldayPrice": {
+     "raw": 359.2894,
+     "fmt": "359.29"
+    },
+    "marketWeight": {
+     "raw": 0.19349144,
+     "fmt": "19.35%"
+    },
+    "lastPrice": {
+     "raw": 358.54,
+     "fmt": "358.54"
+    }
+   },
+   {
+    "symbol": "MSFT",
+    "marketCap": {
+     "raw": 3660000030279,
+     "fmt": "3.66T",
+     "longFmt": "3,660,000,030,279"
+    },
+    "targetPrice": {
+     "raw": 637.362,
+     "fmt": "637.36"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.01234874,
+     "fmt": "1.23%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.005960063,
+     "fmt": "0.60%"
+    },
+    "rating": "Strong Buy",
+    "name": "Microsoft Corporation",
+    "ytdReturn": {
+     "raw": 0.0191,
+     "fmt": "1.91%"
+    },
+    "fulldayChange": {
+     "raw": 6.0500183,
+     "fmt": "6.05"
+    },
+    "fulldayPrice": {
+     "raw": 495.98,
+     "fmt": "495.98"
+    },
+    "marketWeight": {
+     "raw": 0.13591719,
+     "fmt": "13.59%"
+    },
+    "lastPrice": {
+     "raw": 492.85,
+     "fmt": "492.85"
+    }
+   },
+   {
+    "symbol": "NVDA",
+    "marketCap": {
+     "raw": 3633882162643,
+     "fmt": "3.634T",
+     "longFmt": "3,633,882,162,643"
+    },
+    "targetPrice": {
+     "raw": 242.428,
+     "fmt": "242.43"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.0033489618,
+     "fmt": "0.33%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.007970545,
+     "fmt": "0.80%"
+    },
+    "rating": "Buy",
+    "name": "NVIDIA Corporation",
+    "ytdReturn": {
+     "raw": -0.1931,
+     "fmt": "-19.31%"
+    },
+    "fulldayChange": {
+     "raw": 0.5,
+     "fmt": "0.50"
+    },
+    "fulldayPrice": {
+     "raw": 149.8,
+     "fmt": "149.80"
+    },
+    "marketWeight": {
+     "raw": 0.13494729,
+     "fmt": "13.49%"
+    },
+    "lastPrice": {
+     "raw": 150.49,
+     "fmt": "150.49"
+    }
+   },
+   {
+    "symbol": "AVGO",
+    "marketCap": {
+     "raw": 1490995534552,
+     "fmt": "1.491T",
+     "longFmt": "1,490,995,534,552"
+    },
+    "targetPrice": {
+     "raw": 523.281,
+     "fmt": "523.28"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.035930429,
+     "fmt": "3.59%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.038157322,
+     "fmt": "3.82%"
+    },
+    "rating": "Strong Buy",
+    "name": "Broadcom Inc.",
+    "ytdReturn": {
+     "raw": -0.0975,
+     "fmt": "-9.75%"
+    },
+    "fulldayChange": {
+     "raw": 10.810028,
+     "fmt": "10.81"
+    },
+    "fulldayPrice": {
+     "raw": 311.67,
+     "fmt": "311.67"
+    },
+    "marketWeight": {
+     "raw": 0.055369377,
+     "fmt": "5.54%"
+    },
+    "lastPrice": {
+     "raw": 312.34,
+     "fmt": "312.34"
+    }
+   },
+   {
+    "symbol": "ANT",
+    "marketCap": {
+     "raw": 1228127055422,
+     "fmt": "1.228T",
+     "longFmt": "1,228,127,055,422"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.10410073,
+     "fmt": "10.41%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.10979583,
+     "fmt": "10.98%"
+    },
+    "name": "Anthropic, PBC",
+    "fulldayChange": {
+     "raw": 8.6185,
+     "fmt": "8.62"
+    },
+    "fulldayPrice": {
+     "raw": 91.4085,
+     "fmt": "91.41"
+    },
+    "marketWeight": {
+     "raw": 0.045607533,
+     "fmt": "4.56%"
+    },
+    "lastPrice": {
+     "raw": 91.88,
+     "fmt": "91.88"
+    }
+   },
+   {
+    "symbol": "SKHY",
+    "marketCap": {
+     "raw": 842682122180,
+     "fmt": "842.682B",
+     "longFmt": "842,682,122,180"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.06613279300000001,
+     "fmt": "6.61%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.07522045000000001,
+     "fmt": "7.52%"
+    },
+    "name": "SK hynix Inc.",
+    "fulldayChange": {
+     "raw": 7.3499985,
+     "fmt": "7.35"
+    },
+    "fulldayPrice": {
+     "raw": 118.49,
+     "fmt": "118.49"
+    },
+    "marketWeight": {
+     "raw": 0.031293713,
+     "fmt": "3.13%"
+    },
+    "lastPrice": {
+     "raw": 119.5,
+     "fmt": "119.50"
+    }
+   },
+   {
+    "symbol": "MU",
+    "marketCap": {
+     "raw": 734245767649,
+     "fmt": "734.246B",
+     "longFmt": "734,245,767,649"
+    },
+    "targetPrice": {
+     "raw": 1529.69,
+     "fmt": "1,529.69"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.07386274,
+     "fmt": "7.39%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.076008334,
+     "fmt": "7.60%"
+    },
+    "rating": "Strong Buy",
+    "name": "Micron Technology, Inc.",
+    "ytdReturn": {
+     "raw": 1.2667,
+     "fmt": "126.67%"
+    },
+    "fulldayChange": {
+     "raw": 44.409973,
+     "fmt": "44.41"
+    },
+    "fulldayPrice": {
+     "raw": 645.66,
+     "fmt": "645.66"
+    },
+    "marketWeight": {
+     "raw": 0.027266836,
+     "fmt": "2.73%"
+    },
+    "lastPrice": {
+     "raw": 646.95,
+     "fmt": "646.95"
+    }
+   },
+   {
+    "symbol": "AMD",
+    "marketCap": {
+     "raw": 702641552503,
+     "fmt": "702.642B",
+     "longFmt": "702,641,552,503"
+    },
+    "targetPrice": {
+     "raw": 649.886,
+     "fmt": "649.89"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.041548642999999996,
+     "fmt": "4.15%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.04558779,
+     "fmt": "4.56%"
+    },
+    "rating": "Strong Buy",
+    "name": "Advanced Micro Devices, Inc.",
+    "ytdReturn": {
+     "raw": 0.9823,
+     "fmt": "98.23%"
+    },
+    "fulldayChange": {
+     "raw": 16.869995,
+     "fmt": "16.87"
+    },
+    "fulldayPrice": {
+     "raw": 422.9,
+     "fmt": "422.90"
+    },
+    "marketWeight": {
+     "raw": 0.026093187,
+     "fmt": "2.61%"
+    },
+    "lastPrice": {
+     "raw": 424.54,
+     "fmt": "424.54"
+    }
+   },
+   {
+    "symbol": "PLTR",
+    "marketCap": {
+     "raw": 414843175686,
+     "fmt": "414.843B",
+     "longFmt": "414,843,175,686"
+    },
+    "targetPrice": {
+     "raw": 222.9,
+     "fmt": "222.90"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.05142918,
+     "fmt": "5.14%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.052448206,
+     "fmt": "5.24%"
+    },
+    "rating": "Buy",
+    "name": "Palantir Technologies Inc.",
+    "ytdReturn": {
+     "raw": -0.0314,
+     "fmt": "-3.14%"
+    },
+    "fulldayChange": {
+     "raw": 8.4133,
+     "fmt": "8.41"
+    },
+    "fulldayPrice": {
+     "raw": 172.0033,
+     "fmt": "172.00"
+    },
+    "marketWeight": {
+     "raw": 0.0154055515,
+     "fmt": "1.54%"
+    },
+    "lastPrice": {
+     "raw": 172.17,
+     "fmt": "172.17"
+    }
+   },
+   {
+    "symbol": "CSCO",
+    "marketCap": {
+     "raw": 382575175384,
+     "fmt": "382.575B",
+     "longFmt": "382,575,175,384"
+    },
+    "targetPrice": {
+     "raw": 129.042,
+     "fmt": "129.04"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.03099794,
+     "fmt": "3.10%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.030148664,
+     "fmt": "3.01%"
+    },
+    "rating": "Buy",
+    "name": "Cisco Systems, Inc.",
+    "ytdReturn": {
+     "raw": 0.2598,
+     "fmt": "25.98%"
+    },
+    "fulldayChange": {
+     "raw": 2.9200058,
+     "fmt": "2.92"
+    },
+    "fulldayPrice": {
+     "raw": 97.12,
+     "fmt": "97.12"
+    },
+    "marketWeight": {
+     "raw": 0.014207252,
+     "fmt": "1.42%"
+    },
+    "lastPrice": {
+     "raw": 97.04,
+     "fmt": "97.04"
+    }
+   },
+   {
+    "symbol": "ORCL",
+    "marketCap": {
+     "raw": 334000054404,
+     "fmt": "334B",
+     "longFmt": "334,000,054,404"
+    },
+    "targetPrice": {
+     "raw": 236.184,
+     "fmt": "236.18"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.033885295,
+     "fmt": "3.39%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.031286100000000004,
+     "fmt": "3.13%"
+    },
+    "rating": "Strong Buy",
+    "name": "Oracle Corporation",
+    "ytdReturn": {
+     "raw": -0.4504,
+     "fmt": "-45.04%"
+    },
+    "fulldayChange": {
+     "raw": 3.5200043,
+     "fmt": "3.52"
+    },
+    "fulldayPrice": {
+     "raw": 107.4,
+     "fmt": "107.40"
+    },
+    "marketWeight": {
+     "raw": 0.012403374,
+     "fmt": "1.24%"
+    },
+    "lastPrice": {
+     "raw": 107.13,
+     "fmt": "107.13"
+    }
+   },
+   {
+    "symbol": "INTC",
+    "marketCap": {
+     "raw": 305081008110,
+     "fmt": "305.081B",
+     "longFmt": "305,081,008,110"
+    },
+    "targetPrice": {
+     "raw": 90.4186,
+     "fmt": "90.42"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.04736549,
+     "fmt": "4.74%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.053791083999999996,
+     "fmt": "5.38%"
+    },
+    "rating": "Hold",
+    "name": "Intel Corporation",
+    "ytdReturn": {
+     "raw": 0.5556,
+     "fmt": "55.56%"
+    },
+    "fulldayChange": {
+     "raw": 2.579998,
+     "fmt": "2.58"
+    },
+    "fulldayPrice": {
+     "raw": 57.05,
+     "fmt": "57.05"
+    },
+    "marketWeight": {
+     "raw": 0.01132944,
+     "fmt": "1.13%"
+    },
+    "lastPrice": {
+     "raw": 57.4,
+     "fmt": "57.40"
+    }
+   },
+   {
+    "symbol": "PANW",
+    "marketCap": {
+     "raw": 301109968017,
+     "fmt": "301.11B",
+     "longFmt": "301,109,968,017"
+    },
+    "targetPrice": {
+     "raw": 412.117,
+     "fmt": "412.12"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.032596154,
+     "fmt": "3.26%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.029819719999999997,
+     "fmt": "2.98%"
+    },
+    "rating": "Buy",
+    "name": "Palo Alto Networks, Inc.",
+    "ytdReturn": {
+     "raw": 0.9911,
+     "fmt": "99.11%"
+    },
+    "fulldayChange": {
+     "raw": 11.608795,
+     "fmt": "11.61"
+    },
+    "fulldayPrice": {
+     "raw": 367.7488,
+     "fmt": "367.75"
+    },
+    "marketWeight": {
+     "raw": 0.011181973,
+     "fmt": "1.12%"
+    },
+    "lastPrice": {
+     "raw": 366.76,
+     "fmt": "366.76"
+    }
+   },
+   {
+    "symbol": "TXN",
+    "marketCap": {
+     "raw": 257546169141,
+     "fmt": "257.546B",
+     "longFmt": "257,546,169,141"
+    },
+    "targetPrice": {
+     "raw": 339.655,
+     "fmt": "339.65"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.038158324,
+     "fmt": "3.82%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.043154830000000005,
+     "fmt": "4.32%"
+    },
+    "rating": "Buy",
+    "name": "Texas Instruments Incorporated",
+    "ytdReturn": {
+     "raw": 0.6246,
+     "fmt": "62.46%"
+    },
+    "fulldayChange": {
+     "raw": 10.309998,
+     "fmt": "10.31"
+    },
+    "fulldayPrice": {
+     "raw": 280.5,
+     "fmt": "280.50"
+    },
+    "marketWeight": {
+     "raw": 0.009564194,
+     "fmt": "0.96%"
+    },
+    "lastPrice": {
+     "raw": 281.85,
+     "fmt": "281.85"
+    }
+   },
+   {
+    "symbol": "AMAT",
+    "marketCap": {
+     "raw": 255570127324,
+     "fmt": "255.57B",
+     "longFmt": "255,570,127,324"
+    },
+    "targetPrice": {
+     "raw": 556.056,
+     "fmt": "556.06"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.025917778,
+     "fmt": "2.59%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.034899466000000004,
+     "fmt": "3.49%"
+    },
+    "rating": "Strong Buy",
+    "name": "Applied Materials, Inc.",
+    "ytdReturn": {
+     "raw": 0.2531,
+     "fmt": "25.31%"
+    },
+    "fulldayChange": {
+     "raw": 8.065094,
+     "fmt": "8.07"
+    },
+    "fulldayPrice": {
+     "raw": 319.2451,
+     "fmt": "319.25"
+    },
+    "marketWeight": {
+     "raw": 0.009490812,
+     "fmt": "0.95%"
+    },
+    "lastPrice": {
+     "raw": 322.04,
+     "fmt": "322.04"
+    }
+   },
+   {
+    "symbol": "LRCX",
+    "marketCap": {
+     "raw": 240702763039,
+     "fmt": "240.703B",
+     "longFmt": "240,702,763,039"
+    },
+    "targetPrice": {
+     "raw": 360.433,
+     "fmt": "360.43"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.038076374999999996,
+     "fmt": "3.81%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.04151131,
+     "fmt": "4.15%"
+    },
+    "rating": "Strong Buy",
+    "name": "Lam Research Corporation",
+    "ytdReturn": {
+     "raw": 0.1257,
+     "fmt": "12.57%"
+    },
+    "fulldayChange": {
+     "raw": 7.04451,
+     "fmt": "7.04"
+    },
+    "fulldayPrice": {
+     "raw": 192.0545,
+     "fmt": "192.05"
+    },
+    "marketWeight": {
+     "raw": 0.0089387,
+     "fmt": "0.89%"
+    },
+    "lastPrice": {
+     "raw": 192.69,
+     "fmt": "192.69"
+    }
+   },
+   {
+    "symbol": "IBM",
+    "marketCap": {
+     "raw": 234465571034,
+     "fmt": "234.466B",
+     "longFmt": "234,465,571,034"
+    },
+    "targetPrice": {
+     "raw": 260.52,
+     "fmt": "260.52"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.018934573,
+     "fmt": "1.89%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.0189346,
+     "fmt": "1.89%"
+    },
+    "rating": "Buy",
+    "name": "International Business Machines Corporation",
+    "ytdReturn": {
+     "raw": -0.1625,
+     "fmt": "-16.25%"
+    },
+    "fulldayChange": {
+     "raw": 4.6100006,
+     "fmt": "4.61"
+    },
+    "fulldayPrice": {
+     "raw": 248.08,
+     "fmt": "248.08"
+    },
+    "marketWeight": {
+     "raw": 0.008707077,
+     "fmt": "0.87%"
+    },
+    "lastPrice": {
+     "raw": 248.08,
+     "fmt": "248.08"
+    }
+   },
+   {
+    "symbol": "CRWD",
+    "marketCap": {
+     "raw": 223845561216,
+     "fmt": "223.846B",
+     "longFmt": "223,845,561,216"
+    },
+    "targetPrice": {
+     "raw": 249.42,
+     "fmt": "249.42"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.037416109999999995,
+     "fmt": "3.74%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.037744834,
+     "fmt": "3.77%"
+    },
+    "rating": "Buy",
+    "name": "CrowdStrike Holdings, Inc.",
+    "ytdReturn": {
+     "raw": 0.8534,
+     "fmt": "85.34%"
+    },
+    "fulldayChange": {
+     "raw": 7.831192,
+     "fmt": "7.83"
+    },
+    "fulldayPrice": {
+     "raw": 217.1312,
+     "fmt": "217.13"
+    },
+    "marketWeight": {
+     "raw": 0.008312694,
+     "fmt": "0.83%"
+    },
+    "lastPrice": {
+     "raw": 217.2,
+     "fmt": "217.20"
+    }
+   },
+   {
+    "symbol": "ANET",
+    "marketCap": {
+     "raw": 220754284596,
+     "fmt": "220.754B",
+     "longFmt": "220,754,284,596"
+    },
+    "targetPrice": {
+     "raw": 248.612,
+     "fmt": "248.61"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.06549173999999999,
+     "fmt": "6.55%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.0654917,
+     "fmt": "6.55%"
+    },
+    "rating": "Strong Buy",
+    "name": "Arista Networks, Inc.",
+    "ytdReturn": {
+     "raw": 0.3335,
+     "fmt": "33.35%"
+    },
+    "fulldayChange": {
+     "raw": 10.73999,
+     "fmt": "10.74"
+    },
+    "fulldayPrice": {
+     "raw": 174.73,
+     "fmt": "174.73"
+    },
+    "marketWeight": {
+     "raw": 0.008197896,
+     "fmt": "0.82%"
+    },
+    "lastPrice": {
+     "raw": 174.73,
+     "fmt": "174.73"
+    }
+   },
+   {
+    "symbol": "DELL",
+    "marketCap": {
+     "raw": 201527203807,
+     "fmt": "201.527B",
+     "longFmt": "201,527,203,807"
+    },
+    "targetPrice": {
+     "raw": 498.36,
+     "fmt": "498.36"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.057025522999999995,
+     "fmt": "5.70%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.0669898,
+     "fmt": "6.70%"
+    },
+    "rating": "Buy",
+    "name": "Dell Technologies Inc.",
+    "ytdReturn": {
+     "raw": 1.518,
+     "fmt": "151.80%"
+    },
+    "fulldayChange": {
+     "raw": 16.940002,
+     "fmt": "16.94"
+    },
+    "fulldayPrice": {
+     "raw": 314.0,
+     "fmt": "314.00"
+    },
+    "marketWeight": {
+     "raw": 0.007483883,
+     "fmt": "0.75%"
+    },
+    "lastPrice": {
+     "raw": 316.96,
+     "fmt": "316.96"
+    }
+   },
+   {
+    "symbol": "QCOM",
+    "marketCap": {
+     "raw": 191818904571,
+     "fmt": "191.819B",
+     "longFmt": "191,818,904,571"
+    },
+    "targetPrice": {
+     "raw": 185.25,
+     "fmt": "185.25"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.057867866000000004,
+     "fmt": "5.79%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.06290763,
+     "fmt": "6.29%"
+    },
+    "rating": "Hold",
+    "name": "QUALCOMM Incorporated",
+    "ytdReturn": {
+     "raw": 0.0481,
+     "fmt": "4.81%"
+    },
+    "fulldayChange": {
+     "raw": 9.7599945,
+     "fmt": "9.76"
+    },
+    "fulldayPrice": {
+     "raw": 178.42,
+     "fmt": "178.42"
+    },
+    "marketWeight": {
+     "raw": 0.0071233567,
+     "fmt": "0.71%"
+    },
+    "lastPrice": {
+     "raw": 179.27,
+     "fmt": "179.27"
+    }
+   },
+   {
+    "symbol": "APH",
+    "marketCap": {
+     "raw": 185540284159,
+     "fmt": "185.54B",
+     "longFmt": "185,540,284,159"
+    },
+    "targetPrice": {
+     "raw": 106.184,
+     "fmt": "106.18"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.018062392,
+     "fmt": "1.81%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.028188300000000003,
+     "fmt": "2.82%"
+    },
+    "rating": "Strong Buy",
+    "name": "Amphenol Corporation",
+    "ytdReturn": {
+     "raw": 0.112,
+     "fmt": "11.20%"
+    },
+    "fulldayChange": {
+     "raw": 1.3199997,
+     "fmt": "1.32"
+    },
+    "fulldayPrice": {
+     "raw": 74.4,
+     "fmt": "74.40"
+    },
+    "marketWeight": {
+     "raw": 0.006890195,
+     "fmt": "0.69%"
+    },
+    "lastPrice": {
+     "raw": 75.14,
+     "fmt": "75.14"
+    }
+   },
+   {
+    "symbol": "KLAC",
+    "marketCap": {
+     "raw": 183535289389,
+     "fmt": "183.535B",
+     "longFmt": "183,535,289,389"
+    },
+    "targetPrice": {
+     "raw": 218.269,
+     "fmt": "218.27"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.046944879999999994,
+     "fmt": "4.69%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.049627447,
+     "fmt": "4.96%"
+    },
+    "rating": "Buy",
+    "name": "KLA Corporation",
+    "ytdReturn": {
+     "raw": 0.1593,
+     "fmt": "15.93%"
+    },
+    "fulldayChange": {
+     "raw": 6.300003,
+     "fmt": "6.30"
+    },
+    "fulldayPrice": {
+     "raw": 140.5,
+     "fmt": "140.50"
+    },
+    "marketWeight": {
+     "raw": 0.006815738,
+     "fmt": "0.68%"
+    },
+    "lastPrice": {
+     "raw": 140.86,
+     "fmt": "140.86"
+    }
+   },
+   {
+    "symbol": "SHOP",
+    "marketCap": {
+     "raw": 182403089290,
+     "fmt": "182.403B",
+     "longFmt": "182,403,089,290"
+    },
+    "targetPrice": {
+     "raw": 177.184,
+     "fmt": "177.18"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.067316427,
+     "fmt": "6.73%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.06281863,
+     "fmt": "6.28%"
+    },
+    "rating": "Buy",
+    "name": "Shopify Inc.",
+    "ytdReturn": {
+     "raw": -0.1192,
+     "fmt": "-11.92%"
+    },
+    "fulldayChange": {
+     "raw": 8.980011,
+     "fmt": "8.98"
+    },
+    "fulldayPrice": {
+     "raw": 142.38,
+     "fmt": "142.38"
+    },
+    "marketWeight": {
+     "raw": 0.0067736926,
+     "fmt": "0.68%"
+    },
+    "lastPrice": {
+     "raw": 141.78,
+     "fmt": "141.78"
+    }
+   },
+   {
+    "symbol": "ADI",
+    "marketCap": {
+     "raw": 167006038898,
+     "fmt": "167.006B",
+     "longFmt": "167,006,038,898"
+    },
+    "targetPrice": {
+     "raw": 441.344,
+     "fmt": "441.34"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.034898906,
+     "fmt": "3.49%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.038711483000000005,
+     "fmt": "3.87%"
+    },
+    "rating": "Strong Buy",
+    "name": "Analog Devices, Inc.",
+    "ytdReturn": {
+     "raw": 0.2758,
+     "fmt": "27.58%"
+    },
+    "fulldayChange": {
+     "raw": 11.625,
+     "fmt": "11.62"
+    },
+    "fulldayPrice": {
+     "raw": 344.73,
+     "fmt": "344.73"
+    },
+    "marketWeight": {
+     "raw": 0.0062019103,
+     "fmt": "0.62%"
+    },
+    "lastPrice": {
+     "raw": 346.0,
+     "fmt": "346.00"
+    }
+   },
+   {
+    "symbol": "CRM",
+    "marketCap": {
+     "raw": 163126835525,
+     "fmt": "163.127B",
+     "longFmt": "163,126,835,525"
+    },
+    "targetPrice": {
+     "raw": 282.367,
+     "fmt": "282.37"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.012772166,
+     "fmt": "1.28%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.005070740000000001,
+     "fmt": "0.51%"
+    },
+    "rating": "Buy",
+    "name": "Salesforce, Inc.",
+    "ytdReturn": {
+     "raw": -0.2518,
+     "fmt": "-25.18%"
+    },
+    "fulldayChange": {
+     "raw": 2.5187988,
+     "fmt": "2.52"
+    },
+    "fulldayPrice": {
+     "raw": 199.7288,
+     "fmt": "199.73"
+    },
+    "marketWeight": {
+     "raw": 0.006057853,
+     "fmt": "0.61%"
+    },
+    "lastPrice": {
+     "raw": 198.21,
+     "fmt": "198.21"
+    }
+   },
+   {
+    "symbol": "ACN",
+    "marketCap": {
+     "raw": 142863948790,
+     "fmt": "142.864B",
+     "longFmt": "142,863,948,790"
+    },
+    "targetPrice": {
+     "raw": 237.157,
+     "fmt": "237.16"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.012765569999999999,
+     "fmt": "1.28%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.0056135000000000004,
+     "fmt": "0.56%"
+    },
+    "rating": "Buy",
+    "name": "Accenture plc",
+    "ytdReturn": {
+     "raw": -0.0986,
+     "fmt": "-9.86%"
+    },
+    "fulldayChange": {
+     "raw": 3.069992,
+     "fmt": "3.07"
+    },
+    "fulldayPrice": {
+     "raw": 243.56,
+     "fmt": "243.56"
+    },
+    "marketWeight": {
+     "raw": 0.005305373,
+     "fmt": "0.53%"
+    },
+    "lastPrice": {
+     "raw": 241.84,
+     "fmt": "241.84"
+    }
+   },
+   {
+    "symbol": "UBER",
+    "marketCap": {
+     "raw": 136051662795,
+     "fmt": "136.052B",
+     "longFmt": "136,051,662,795"
+    },
+    "targetPrice": {
+     "raw": 98.1617,
+     "fmt": "98.16"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.0067882640000000005,
+     "fmt": "0.68%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.0042200300000000005,
+     "fmt": "0.42%"
+    },
+    "rating": "Buy",
+    "name": "Uber Technologies, Inc.",
+    "ytdReturn": {
+     "raw": -0.1846,
+     "fmt": "-18.46%"
+    },
+    "fulldayChange": {
+     "raw": 0.4504013,
+     "fmt": "0.45"
+    },
+    "fulldayPrice": {
+     "raw": 66.8004,
+     "fmt": "66.80"
+    },
+    "marketWeight": {
+     "raw": 0.0050523933,
+     "fmt": "0.51%"
+    },
+    "lastPrice": {
+     "raw": 66.63,
+     "fmt": "66.63"
+    }
+   },
+   {
+    "symbol": "MRVL",
+    "marketCap": {
+     "raw": 126453091015,
+     "fmt": "126.453B",
+     "longFmt": "126,453,091,015"
+    },
+    "targetPrice": {
+     "raw": 298.993,
+     "fmt": "298.99"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.06867574,
+     "fmt": "6.87%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.07339801,
+     "fmt": "7.34%"
+    },
+    "rating": "Strong Buy",
+    "name": "Marvell Technology, Inc.",
+    "ytdReturn": {
+     "raw": 0.6538,
+     "fmt": "65.38%"
+    },
+    "fulldayChange": {
+     "raw": 8.9917145,
+     "fmt": "8.99"
+    },
+    "fulldayPrice": {
+     "raw": 139.9217,
+     "fmt": "139.92"
+    },
+    "marketWeight": {
+     "raw": 0.004695942,
+     "fmt": "0.47%"
+    },
+    "lastPrice": {
+     "raw": 140.54,
+     "fmt": "140.54"
+    }
+   },
+   {
+    "symbol": "ADP",
+    "marketCap": {
+     "raw": 126098002472,
+     "fmt": "126.098B",
+     "longFmt": "126,098,002,472"
+    },
+    "targetPrice": {
+     "raw": 304.941,
+     "fmt": "304.94"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.012597847,
+     "fmt": "1.26%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.008556427,
+     "fmt": "0.86%"
+    },
+    "rating": "Hold",
+    "name": "Automatic Data Processing, Inc.",
+    "ytdReturn": {
+     "raw": 0.2418,
+     "fmt": "24.18%"
+    },
+    "fulldayChange": {
+     "raw": 3.9899902,
+     "fmt": "3.99"
+    },
+    "fulldayPrice": {
+     "raw": 320.71,
+     "fmt": "320.71"
+    },
+    "marketWeight": {
+     "raw": 0.0046827556,
+     "fmt": "0.47%"
+    },
+    "lastPrice": {
+     "raw": 319.43,
+     "fmt": "319.43"
+    }
+   },
+   {
+    "symbol": "STX",
+    "marketCap": {
+     "raw": 116998115653,
+     "fmt": "116.998B",
+     "longFmt": "116,998,115,653"
+    },
+    "targetPrice": {
+     "raw": 1004.42,
+     "fmt": "1,004.42"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.07358398000000001,
+     "fmt": "7.36%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.07903376,
+     "fmt": "7.90%"
+    },
+    "rating": "Strong Buy",
+    "name": "Seagate Technology Holdings plc",
+    "ytdReturn": {
+     "raw": 0.8507,
+     "fmt": "85.07%"
+    },
+    "fulldayChange": {
+     "raw": 34.75592,
+     "fmt": "34.76"
+    },
+    "fulldayPrice": {
+     "raw": 507.0859,
+     "fmt": "507.09"
+    },
+    "marketWeight": {
+     "raw": 0.004344824,
+     "fmt": "0.43%"
+    },
+    "lastPrice": {
+     "raw": 509.66,
+     "fmt": "509.66"
+    }
+   },
+   {
+    "symbol": "WDC",
+    "marketCap": {
+     "raw": 109343564624,
+     "fmt": "109.344B",
+     "longFmt": "109,343,564,624"
+    },
+    "targetPrice": {
+     "raw": 591.083,
+     "fmt": "591.08"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.07153602,
+     "fmt": "7.15%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.07215993,
+     "fmt": "7.22%"
+    },
+    "rating": "Strong Buy",
+    "name": "Western Digital Corporation",
+    "ytdReturn": {
+     "raw": 0.6957,
+     "fmt": "69.57%"
+    },
+    "fulldayChange": {
+     "raw": 19.48999,
+     "fmt": "19.49"
+    },
+    "fulldayPrice": {
+     "raw": 291.94,
+     "fmt": "291.94"
+    },
+    "marketWeight": {
+     "raw": 0.0040605655,
+     "fmt": "0.41%"
+    },
+    "lastPrice": {
+     "raw": 292.11,
+     "fmt": "292.11"
+    }
+   },
+   {
+    "symbol": "NET",
+    "marketCap": {
+     "raw": 106367240423,
+     "fmt": "106.367B",
+     "longFmt": "106,367,240,423"
+    },
+    "targetPrice": {
+     "raw": 343.25,
+     "fmt": "343.25"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.045040630000000005,
+     "fmt": "4.50%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.0476174,
+     "fmt": "4.76%"
+    },
+    "rating": "Buy",
+    "name": "Cloudflare, Inc.",
+    "ytdReturn": {
+     "raw": 0.5054,
+     "fmt": "50.54%"
+    },
+    "fulldayChange": {
+     "raw": 12.76001,
+     "fmt": "12.76"
+    },
+    "fulldayPrice": {
+     "raw": 296.06,
+     "fmt": "296.06"
+    },
+    "marketWeight": {
+     "raw": 0.003950037,
+     "fmt": "0.40%"
+    },
+    "lastPrice": {
+     "raw": 296.79,
+     "fmt": "296.79"
+    }
+   },
+   {
+    "symbol": "FTNT",
+    "marketCap": {
+     "raw": 102477311535,
+     "fmt": "102.477B",
+     "longFmt": "102,477,311,535"
+    },
+    "targetPrice": {
+     "raw": 144.683,
+     "fmt": "144.68"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.036899788,
+     "fmt": "3.69%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.03349132,
+     "fmt": "3.35%"
+    },
+    "rating": "Hold",
+    "name": "Fortinet, Inc.",
+    "ytdReturn": {
+     "raw": 0.7565,
+     "fmt": "75.65%"
+    },
+    "fulldayChange": {
+     "raw": 4.9799957,
+     "fmt": "4.98"
+    },
+    "fulldayPrice": {
+     "raw": 139.94,
+     "fmt": "139.94"
+    },
+    "marketWeight": {
+     "raw": 0.0038055815,
+     "fmt": "0.38%"
+    },
+    "lastPrice": {
+     "raw": 139.48,
+     "fmt": "139.48"
+    }
+   },
+   {
+    "symbol": "SNOW",
+    "marketCap": {
+     "raw": 97475115014,
+     "fmt": "97.475B",
+     "longFmt": "97,475,115,014"
+    },
+    "targetPrice": {
+     "raw": 428.553,
+     "fmt": "428.55"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.032795112,
+     "fmt": "3.28%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.0320111,
+     "fmt": "3.20%"
+    },
+    "rating": "Strong Buy",
+    "name": "Snowflake Inc.",
+    "ytdReturn": {
+     "raw": 0.2595,
+     "fmt": "25.95%"
+    },
+    "fulldayChange": {
+     "raw": 8.779907,
+     "fmt": "8.78"
+    },
+    "fulldayPrice": {
+     "raw": 276.4999,
+     "fmt": "276.50"
+    },
+    "marketWeight": {
+     "raw": 0.0036198206,
+     "fmt": "0.36%"
+    },
+    "lastPrice": {
+     "raw": 276.29,
+     "fmt": "276.29"
+    }
+   },
+   {
+    "symbol": "SNDK",
+    "marketCap": {
+     "raw": 97166562265,
+     "fmt": "97.167B",
+     "longFmt": "97,166,562,265"
+    },
+    "targetPrice": {
+     "raw": 244.958,
+     "fmt": "244.96"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.16016848,
+     "fmt": "16.02%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.15962505,
+     "fmt": "15.96%"
+    },
+    "rating": "Strong Buy",
+    "name": "Sandisk Corporation",
+    "ytdReturn": {
+     "raw": 1.8767,
+     "fmt": "187.67%"
+    },
+    "fulldayChange": {
+     "raw": 11.790001,
+     "fmt": "11.79"
+    },
+    "fulldayPrice": {
+     "raw": 85.4,
+     "fmt": "85.40"
+    },
+    "marketWeight": {
+     "raw": 0.0036083623,
+     "fmt": "0.36%"
+    },
+    "lastPrice": {
+     "raw": 85.36,
+     "fmt": "85.36"
+    }
+   },
+   {
+    "symbol": "NOW",
+    "marketCap": {
+     "raw": 96318700767,
+     "fmt": "96.319B",
+     "longFmt": "96,318,700,767"
+    },
+    "targetPrice": {
+     "raw": 154.884,
+     "fmt": "154.88"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.012369784,
+     "fmt": "1.24%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.00694444,
+     "fmt": "0.69%"
+    },
+    "rating": "Strong Buy",
+    "name": "ServiceNow, Inc.",
+    "ytdReturn": {
+     "raw": -0.3942,
+     "fmt": "-39.42%"
+    },
+    "fulldayChange": {
+     "raw": 1.1399994,
+     "fmt": "1.14"
+    },
+    "fulldayPrice": {
+     "raw": 93.3,
+     "fmt": "93.30"
+    },
+    "marketWeight": {
+     "raw": 0.0035768761,
+     "fmt": "0.36%"
+    },
+    "lastPrice": {
+     "raw": 92.8,
+     "fmt": "92.80"
+    }
+   },
+   {
+    "symbol": "ADBE",
+    "marketCap": {
+     "raw": 91380265386,
+     "fmt": "91.38B",
+     "longFmt": "91,380,265,386"
+    },
+    "targetPrice": {
+     "raw": 266.91,
+     "fmt": "266.91"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.009277170999999999,
+     "fmt": "0.93%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.0084181225,
+     "fmt": "0.84%"
+    },
+    "rating": "Hold",
+    "name": "Adobe Inc.",
+    "ytdReturn": {
+     "raw": -0.3292,
+     "fmt": "-32.92%"
+    },
+    "fulldayChange": {
+     "raw": 2.1600037,
+     "fmt": "2.16"
+    },
+    "fulldayPrice": {
+     "raw": 234.99,
+     "fmt": "234.99"
+    },
+    "marketWeight": {
+     "raw": 0.0033934833,
+     "fmt": "0.34%"
+    },
+    "lastPrice": {
+     "raw": 234.79,
+     "fmt": "234.79"
+    }
+   },
+   {
+    "symbol": "GLW",
+    "marketCap": {
+     "raw": 90516029795,
+     "fmt": "90.516B",
+     "longFmt": "90,516,029,795"
+    },
+    "targetPrice": {
+     "raw": 171.889,
+     "fmt": "171.89"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.043262186,
+     "fmt": "4.33%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.048284200000000006,
+     "fmt": "4.83%"
+    },
+    "rating": "Strong Buy",
+    "name": "Corning Incorporated",
+    "ytdReturn": {
+     "raw": 0.2001,
+     "fmt": "20.01%"
+    },
+    "fulldayChange": {
+     "raw": 4.3366013,
+     "fmt": "4.34"
+    },
+    "fulldayPrice": {
+     "raw": 104.5766,
+     "fmt": "104.58"
+    },
+    "marketWeight": {
+     "raw": 0.003361389,
+     "fmt": "0.34%"
+    },
+    "lastPrice": {
+     "raw": 105.08,
+     "fmt": "105.08"
+    }
+   },
+   {
+    "symbol": "MSI",
+    "marketCap": {
+     "raw": 90078893355,
+     "fmt": "90.079B",
+     "longFmt": "90,078,893,355"
+    },
+    "targetPrice": {
+     "raw": 548.091,
+     "fmt": "548.09"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.0091163975,
+     "fmt": "0.91%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.00707951,
+     "fmt": "0.71%"
+    },
+    "rating": "Buy",
+    "name": "Motorola Solutions, Inc.",
+    "ytdReturn": {
+     "raw": 0.4213,
+     "fmt": "42.13%"
+    },
+    "fulldayChange": {
+     "raw": 4.932495,
+     "fmt": "4.93"
+    },
+    "fulldayPrice": {
+     "raw": 545.9325,
+     "fmt": "545.93"
+    },
+    "marketWeight": {
+     "raw": 0.0033451556,
+     "fmt": "0.33%"
+    },
+    "lastPrice": {
+     "raw": 544.83,
+     "fmt": "544.83"
+    }
+   },
+   {
+    "symbol": "CDNS",
+    "marketCap": {
+     "raw": 83386522894,
+     "fmt": "83.387B",
+     "longFmt": "83,386,522,894"
+    },
+    "targetPrice": {
+     "raw": 411.89,
+     "fmt": "411.89"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.025500995999999998,
+     "fmt": "2.55%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.030587637,
+     "fmt": "3.06%"
+    },
+    "rating": "Strong Buy",
+    "name": "Cadence Design Systems, Inc.",
+    "ytdReturn": {
+     "raw": -0.0277,
+     "fmt": "-2.77%"
+    },
+    "fulldayChange": {
+     "raw": 7.519989,
+     "fmt": "7.52"
+    },
+    "fulldayPrice": {
+     "raw": 302.41,
+     "fmt": "302.41"
+    },
+    "marketWeight": {
+     "raw": 0.003096629,
+     "fmt": "0.31%"
+    },
+    "lastPrice": {
+     "raw": 303.91,
+     "fmt": "303.91"
+    }
+   },
+   {
+    "symbol": "SNPS",
+    "marketCap": {
+     "raw": 80500807288,
+     "fmt": "80.501B",
+     "longFmt": "80,500,807,288"
+    },
+    "targetPrice": {
+     "raw": 591.487,
+     "fmt": "591.49"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.034461458,
+     "fmt": "3.45%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.036979463,
+     "fmt": "3.70%"
+    },
+    "rating": "Strong Buy",
+    "name": "Synopsys, Inc.",
+    "ytdReturn": {
+     "raw": -0.1057,
+     "fmt": "-10.57%"
+    },
+    "fulldayChange": {
+     "raw": 13.959991,
+     "fmt": "13.96"
+    },
+    "fulldayPrice": {
+     "raw": 419.05,
+     "fmt": "419.05"
+    },
+    "marketWeight": {
+     "raw": 0.0029894654,
+     "fmt": "0.30%"
+    },
+    "lastPrice": {
+     "raw": 420.07,
+     "fmt": "420.07"
+    }
+   },
+   {
+    "symbol": "INTU",
+    "marketCap": {
+     "raw": 71647857857,
+     "fmt": "71.648B",
+     "longFmt": "71,647,857,857"
+    },
+    "targetPrice": {
+     "raw": 358.548,
+     "fmt": "358.55"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.0048211303,
+     "fmt": "0.48%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.0008096614500000001,
+     "fmt": "0.08%"
+    },
+    "rating": "Buy",
+    "name": "Intuit Inc.",
+    "ytdReturn": {
+     "raw": -0.5895,
+     "fmt": "-58.95%"
+    },
+    "fulldayChange": {
+     "raw": 1.3099976,
+     "fmt": "1.31"
+    },
+    "fulldayPrice": {
+     "raw": 273.03,
+     "fmt": "273.03"
+    },
+    "marketWeight": {
+     "raw": 0.0026607036,
+     "fmt": "0.27%"
+    },
+    "lastPrice": {
+     "raw": 271.94,
+     "fmt": "271.94"
+    }
+   },
+   {
+    "symbol": "NXPI",
+    "marketCap": {
+     "raw": 63817296647,
+     "fmt": "63.817B",
+     "longFmt": "63,817,296,647"
+    },
+    "targetPrice": {
+     "raw": 302.207,
+     "fmt": "302.21"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.03226867,
+     "fmt": "3.23%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.042105680000000006,
+     "fmt": "4.21%"
+    },
+    "rating": "Buy",
+    "name": "NXP Semiconductors N.V.",
+    "ytdReturn": {
+     "raw": 0.1665,
+     "fmt": "16.65%"
+    },
+    "fulldayChange": {
+     "raw": 7.8399963,
+     "fmt": "7.84"
+    },
+    "fulldayPrice": {
+     "raw": 250.8,
+     "fmt": "250.80"
+    },
+    "marketWeight": {
+     "raw": 0.002369909,
+     "fmt": "0.24%"
+    },
+    "lastPrice": {
+     "raw": 253.19,
+     "fmt": "253.19"
+    }
+   },
+   {
+    "symbol": "TEL",
+    "marketCap": {
+     "raw": 62447928128,
+     "fmt": "62.448B",
+     "longFmt": "62,447,928,128"
+    },
+    "targetPrice": {
+     "raw": 258.368,
+     "fmt": "258.37"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.02997925,
+     "fmt": "3.00%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.0299793,
+     "fmt": "3.00%"
+    },
+    "rating": "Buy",
+    "name": "TE Connectivity plc",
+    "ytdReturn": {
+     "raw": -0.0426,
+     "fmt": "-4.26%"
+    },
+    "fulldayChange": {
+     "raw": 6.3400116,
+     "fmt": "6.34"
+    },
+    "fulldayPrice": {
+     "raw": 217.82,
+     "fmt": "217.82"
+    },
+    "marketWeight": {
+     "raw": 0.0023190565,
+     "fmt": "0.23%"
+    },
+    "lastPrice": {
+     "raw": 217.82,
+     "fmt": "217.82"
+    }
+   },
+   {
+    "symbol": "MPWR",
+    "marketCap": {
+     "raw": 61692496312,
+     "fmt": "61.692B",
+     "longFmt": "61,692,496,312"
+    },
+    "targetPrice": {
+     "raw": 1831.36,
+     "fmt": "1,831.36"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.054719870000000004,
+     "fmt": "5.47%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.058922024,
+     "fmt": "5.89%"
+    },
+    "rating": "Strong Buy",
+    "name": "Monolithic Power Systems, Inc.",
+    "ytdReturn": {
+     "raw": 0.3957,
+     "fmt": "39.57%"
+    },
+    "fulldayChange": {
+     "raw": 65.369995,
+     "fmt": "65.37"
+    },
+    "fulldayPrice": {
+     "raw": 1260.0,
+     "fmt": "1,260.00"
+    },
+    "marketWeight": {
+     "raw": 0.002291003,
+     "fmt": "0.23%"
+    },
+    "lastPrice": {
+     "raw": 1265.02,
+     "fmt": "1,265.02"
+    }
+   },
+   {
+    "symbol": "DDOG",
+    "marketCap": {
+     "raw": 59842801833,
+     "fmt": "59.843B",
+     "longFmt": "59,842,801,833"
+    },
+    "targetPrice": {
+     "raw": 269.655,
+     "fmt": "269.65"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.047014230000000004,
+     "fmt": "4.70%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.047393365,
+     "fmt": "4.74%"
+    },
+    "rating": "Strong Buy",
+    "name": "Datadog, Inc.",
+    "ytdReturn": {
+     "raw": 0.2188,
+     "fmt": "21.88%"
+    },
+    "fulldayChange": {
+     "raw": 7.4400024,
+     "fmt": "7.44"
+    },
+    "fulldayPrice": {
+     "raw": 165.69,
+     "fmt": "165.69"
+    },
+    "marketWeight": {
+     "raw": 0.0022223128,
+     "fmt": "0.22%"
+    },
+    "lastPrice": {
+     "raw": 165.75,
+     "fmt": "165.75"
+    }
+   },
+   {
+    "symbol": "HPE",
+    "marketCap": {
+     "raw": 56272157791,
+     "fmt": "56.272B",
+     "longFmt": "56,272,157,791"
+    },
+    "targetPrice": {
+     "raw": 66.2971,
+     "fmt": "66.30"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.044811387,
+     "fmt": "4.48%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.047525700000000004,
+     "fmt": "4.75%"
+    },
+    "rating": "Buy",
+    "name": "Hewlett Packard Enterprise Company",
+    "ytdReturn": {
+     "raw": 0.7802,
+     "fmt": "78.02%"
+    },
+    "fulldayChange": {
+     "raw": 1.8292007,
+     "fmt": "1.83"
+    },
+    "fulldayPrice": {
+     "raw": 42.6492,
+     "fmt": "42.65"
+    },
+    "marketWeight": {
+     "raw": 0.0020897142,
+     "fmt": "0.21%"
+    },
+    "lastPrice": {
+     "raw": 42.76,
+     "fmt": "42.76"
+    }
+   },
+   {
+    "symbol": "GRMN",
+    "marketCap": {
+     "raw": 55392188716,
+     "fmt": "55.392B",
+     "longFmt": "55,392,188,716"
+    },
+    "targetPrice": {
+     "raw": 299.0,
+     "fmt": "299.00"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.031671083,
+     "fmt": "3.17%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.0275603,
+     "fmt": "2.76%"
+    },
+    "rating": "Buy",
+    "name": "Garmin Ltd.",
+    "ytdReturn": {
+     "raw": 0.4171,
+     "fmt": "41.71%"
+    },
+    "fulldayChange": {
+     "raw": 8.859985,
+     "fmt": "8.86"
+    },
+    "fulldayPrice": {
+     "raw": 288.61,
+     "fmt": "288.61"
+    },
+    "marketWeight": {
+     "raw": 0.0020570357,
+     "fmt": "0.21%"
+    },
+    "lastPrice": {
+     "raw": 287.46,
+     "fmt": "287.46"
+    }
+   },
+   {
+    "symbol": "ADSK",
+    "marketCap": {
+     "raw": 52391041015,
+     "fmt": "52.391B",
+     "longFmt": "52,391,041,015"
+    },
+    "targetPrice": {
+     "raw": 307.689,
+     "fmt": "307.69"
+    },
+    "fulldayChangePercent": {
+     "raw": 0.020645506,
+     "fmt": "2.06%"
+    },
+    "regMarketChangePercent": {
+     "raw": 0.020645506,
+     "fmt": "2.06%"
+    },
+    "rating": "Strong Buy",
+    "name": "Autodesk, Inc.",
+    "ytdReturn": {
+     "raw": -0.1491,
+     "fmt": "-14.91%"
+    },
+    "fulldayChange": {
+     "raw": 5.095001,
+     "fmt": "5.10"
+    },
+    "fulldayPrice": {
+     "raw": 251.88,
+     "fmt": "251.88"
+    },
+    "marketWeight": {
+     "raw": 0.0019455855,
+     "fmt": "0.19%"
+    },
+    "lastPrice": {
+     "raw": 251.88,
+     "fmt": "251.88"
+    }
+   }
+  ],
+  "industries": [
+   {
+    "regMarketChangePercent": {
+     "raw": -0.00063146814,
+     "fmt": "-0.06%"
+    },
+    "name": "All Industries",
+    "ytdReturn": {
+     "raw": 0.12517393,
+     "fmt": "12.52%"
+    },
+    "marketWeight": {
+     "raw": 1.0,
+     "fmt": "100.00%"
+    }
+   },
+   {
+    "symbol": "^YH31130020",
+    "regMarketChangePercent": {
+     "raw": -5.534844e-05,
+     "fmt": "-0.01%"
+    },
+    "name": "Semiconductors",
+    "ytdReturn": {
+     "raw": 0.015771728,
+     "fmt": "1.58%"
+    },
+    "marketWeight": {
+     "raw": 0.30661,
+     "fmt": "30.66%"
+    },
+    "key": "semiconductors"
+   },
+   {
+    "symbol": "^YH31110030",
+    "regMarketChangePercent": {
+     "raw": -0.00071758224,
+     "fmt": "-0.07%"
+    },
+    "name": "Software - Infrastructure",
+    "ytdReturn": {
+     "raw": 0.033382118,
+     "fmt": "3.34%"
+    },
+    "marketWeight": {
+     "raw": 0.22582161,
+     "fmt": "22.58%"
+    },
+    "key": "software-infrastructure"
+   },
+   {
+    "symbol": "^YH31120030",
+    "regMarketChangePercent": {
+     "raw": 5.6586505e-06,
+     "fmt": "0.00%"
+    },
+    "name": "Consumer Electronics",
+    "ytdReturn": {
+     "raw": 0.2967664,
+     "fmt": "29.68%"
+    },
+    "marketWeight": {
+     "raw": 0.1988233,
+     "fmt": "19.88%"
+    },
+    "key": "consumer-electronics"
+   },
+   {
+    "symbol": "^YH31110020",
+    "regMarketChangePercent": {
+     "raw": -0.0009983702,
+     "fmt": "-0.10%"
+    },
+    "name": "Software - Application",
+    "ytdReturn": {
+     "raw": 0.3550564,
+     "fmt": "35.51%"
+    },
+    "marketWeight": {
+     "raw": 0.119962,
+     "fmt": "12.00%"
+    },
+    "key": "software-application"
+   },
+   {
+    "symbol": "^YH31120020",
+    "regMarketChangePercent": {
+     "raw": -0.0033652682,
+     "fmt": "-0.34%"
+    },
+    "name": "Computer Hardware",
+    "ytdReturn": {
+     "raw": 0.6730181,
+     "fmt": "67.30%"
+    },
+    "marketWeight": {
+     "raw": 0.032981735,
+     "fmt": "3.30%"
+    },
+    "key": "computer-hardware"
+   },
+   {
+    "symbol": "^YH31130010",
+    "regMarketChangePercent": {
+     "raw": -0.00027629934,
+     "fmt": "-0.03%"
+    },
+    "name": "Semiconductor Equipment & Materials",
+    "ytdReturn": {
+     "raw": 0.1809764,
+     "fmt": "18.10%"
+    },
+    "marketWeight": {
+     "raw": 0.03139332,
+     "fmt": "3.14%"
+    },
+    "key": "semiconductor-equipment-materials"
+   },
+   {
+    "symbol": "^YH31120010",
+    "regMarketChangePercent": {
+     "raw": -0.0018178247,
+     "fmt": "-0.18%"
+    },
+    "name": "Communication Equipment",
+    "ytdReturn": {
+     "raw": 0.26157182,
+     "fmt": "26.16%"
+    },
+    "marketWeight": {
+     "raw": 0.027264884,
+     "fmt": "2.73%"
+    },
+    "key": "communication-equipment"
+   },
+   {
+    "symbol": "^YH31110010",
+    "regMarketChangePercent": {
+     "raw": -0.0013870405,
+     "fmt": "-0.14%"
+    },
+    "name": "Information Technology Services",
+    "ytdReturn": {
+     "raw": -0.14308728,
+     "fmt": "-14.31%"
+    },
+    "marketWeight": {
+     "raw": 0.025329703,
+     "fmt": "2.53%"
+    },
+    "key": "information-technology-services"
+   },
+   {
+    "symbol": "^YH31120040",
+    "regMarketChangePercent": {
+     "raw": -0.00378141,
+     "fmt": "-0.38%"
+    },
+    "name": "Electronic Components",
+    "ytdReturn": {
+     "raw": 0.061856862,
+     "fmt": "6.19%"
+    },
+    "marketWeight": {
+     "raw": 0.018826755,
+     "fmt": "1.88%"
+    },
+    "key": "electronic-components"
+   },
+   {
+    "symbol": "^YH31120060",
+    "regMarketChangePercent": {
+     "raw": -0.0056314785,
+     "fmt": "-0.56%"
+    },
+    "name": "Scientific & Technical Instruments",
+    "ytdReturn": {
+     "raw": 0.24021237,
+     "fmt": "24.02%"
+    },
+    "marketWeight": {
+     "raw": 0.010011737,
+     "fmt": "1.00%"
+    },
+    "key": "scientific-technical-instruments"
+   },
+   {
+    "symbol": "^YH31120050",
+    "regMarketChangePercent": {
+     "raw": -0.0006692009,
+     "fmt": "-0.07%"
+    },
+    "name": "Electronics & Computer Distribution",
+    "ytdReturn": {
+     "raw": 0.53239834,
+     "fmt": "53.24%"
+    },
+    "marketWeight": {
+     "raw": 0.0015875349,
+     "fmt": "0.16%"
+    },
+    "key": "electronics-computer-distribution"
+   },
+   {
+    "symbol": "^YH31130030",
+    "regMarketChangePercent": {
+     "raw": 8.3116014e-05,
+     "fmt": "0.01%"
+    },
+    "name": "Solar",
+    "ytdReturn": {
+     "raw": -0.37442195,
+     "fmt": "-37.44%"
+    },
+    "marketWeight": {
+     "raw": 0.0013874203,
+     "fmt": "0.14%"
+    },
+    "key": "solar"
+   }
+  ]
+ }
+}

@@ -101,7 +101,9 @@ from cointoss.series import (
 )
 from cointoss.universe import (
     EvaluationRun,
+    Listing,
     MemberRole,
+    RuleKind,
     RunOutcome,
     UniverseDefinition,
     UniverseDefinitionRevision,
@@ -389,9 +391,12 @@ class UniverseDefinitionRow(DbModel["UniverseDefinitionRow"]):
 class UniverseRevisionRow(DbModel["UniverseRevisionRow"]):
     """One recorded edit to a Universe Definition.
 
-    Only the rank rule is stored here. Inclusions and Exclusions are member rows, and the sets
+    Only the rule is stored here. Inclusions and Exclusions are member rows, and the sets
     on `UniverseParameters` are their resolved projection -- storing both would be two places
     for one fact, and the member rows are the ones that carry provenance.
+
+    `rule_kind` says which rule the revision holds, null for none, and is what a read goes by:
+    the ranks are read only for a rank band and `listings` only for a Listing Rule.
     """
 
     universe_revision_id: int = Field(default=-1, description="(PK)")
@@ -403,6 +408,10 @@ class UniverseRevisionRow(DbModel["UniverseRevisionRow"]):
     changed: str = Field(description="Fields the edit touched, comma separated")
     enter_rank: int | None = Field(default=None, description="Rank at which a member is admitted")
     exit_rank: int | None = Field(default=None, description="Rank past which a member is dropped")
+    rule_kind: RuleKind | None = Field(default=None, description="Which rule the recipe holds")
+    listings: str | None = Field(
+        default=None, description="Lists a Listing Rule admits from, comma separated"
+    )
 
     @classmethod
     @override
@@ -708,7 +717,7 @@ INDEXES: tuple[Index, ...] = (
     Index("Trade", "CREATE INDEX IF NOT EXISTS Trade_by_portfolio ON Trade (portfolio, traded_at)"),
 )
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 # The ids of every Instrument superseded, directly or through a chain, into the survivor bound
 # as the parameter, and the survivor's own. Seeded with the bare id rather than its row, since
@@ -809,6 +818,17 @@ class MembershipInterval(NamedTuple):
     valid_to: date | None
 
 
+def _rule_of(row: UniverseRevisionRow) -> dict[str, Any]:
+    """The `UniverseParameters` fields a stored revision's rule fills, by its `rule_kind`."""
+    match row.rule_kind:
+        case RuleKind.RANK_BAND:
+            return {"enter_rank": row.enter_rank, "exit_rank": row.exit_rank}
+        case RuleKind.LISTING:
+            return {"listings": frozenset(Listing(v) for v in (row.listings or "").split(",") if v)}
+        case None:
+            return {}
+
+
 class Migration(NamedTuple):
     """One ordered step, bringing a file up to `to_version`."""
 
@@ -831,9 +851,34 @@ def _add_portfolio_tables(conn: sqlite3.Connection) -> None:
     conn.commit()
 
 
+def _add_rule_kind(conn: sqlite3.Connection) -> None:
+    """Version 3 adds `rule_kind` and `listings` to `UniverseRevision` (ADR-0007, 2026-11-28).
+
+    Every revision written before it is a rank band or no rule, told apart by `enter_rank`. A
+    column already present is left alone, for a file whose table was created at version 3.
+    """
+    table = UniverseRevisionRow.get_table_name()
+    columns = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+    if "rule_kind" not in columns:
+        kinds = ", ".join(f"'{k.value}'" for k in RuleKind)
+        conn.execute(
+            f"ALTER TABLE {table} ADD COLUMN rule_kind TEXT CHECK (rule_kind IN ({kinds}))"
+        )
+        conn.execute(
+            f"UPDATE {table} SET rule_kind = ? WHERE enter_rank IS NOT NULL",
+            (RuleKind.RANK_BAND.value,),
+        )
+    if "listings" not in columns:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN listings TEXT")
+    conn.commit()
+
+
 # Ordered. Append steps with strictly increasing `to_version` as the schema changes, and raise
 # `SCHEMA_VERSION` to match.
-MIGRATIONS: list[Migration] = [Migration(2, _add_portfolio_tables)]
+MIGRATIONS: list[Migration] = [
+    Migration(2, _add_portfolio_tables),
+    Migration(3, _add_rule_kind),
+]
 
 
 def backup_database(source: Path, target: Path) -> int | None:
@@ -1199,6 +1244,8 @@ class Store:
                 changed=",".join(revision.changed),
                 enter_rank=revision.parameters.enter_rank,
                 exit_rank=revision.parameters.exit_rank,
+                rule_kind=revision.parameters.rule_kind,
+                listings=",".join(sorted(revision.parameters.listings)) or None,
             ).save(self.conn)
         for record in members:
             self._save_universe_member(definition_id, record)
@@ -1231,7 +1278,7 @@ class Store:
     def load_universe(self, name: str) -> UniverseDefinition | None:
         """Rebuild a Definition, its Inclusions and Exclusions projected from the member rows.
 
-        Each revision's parameters are assembled from that revision's rank rule and the members
+        Each revision's parameters are assembled from that revision's rule and the members
         in force at it, so the reconstructed Definition says what it said at the time rather
         than what it says now.
         """
@@ -1251,8 +1298,7 @@ class Store:
                     changed_at=row.changed_at,
                     changed=tuple(f for f in row.changed.split(",") if f),
                     parameters=UniverseParameters(
-                        enter_rank=row.enter_rank,
-                        exit_rank=row.exit_rank,
+                        **_rule_of(row),
                         inclusions=resolved_members(records, MemberRole.INCLUSION, row.revision),
                         exclusions=resolved_members(records, MemberRole.EXCLUSION, row.revision),
                     ),

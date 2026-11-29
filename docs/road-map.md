@@ -31,11 +31,11 @@ whose bearer token `cointoss token` prints; no Identity Provider is configured y
 | `cointoss.series` | `UniverseSeries` and `ExposureSeries` over lythonic value types. Step lookup, whole values per date. ADR-0003. |
 | `cointoss.risk` | `RiskModel` with a revision log, `CovarianceSeries` declared and never recomputed. Exact-date lookup. ADR-0005. |
 | `cointoss.sources.openfigi` | OpenFIGI v3 batch mapping. Uncached, deliberately. ADR-0006. |
-| `cointoss.sources.yahoofinance` | `get_info`, `get_prices`, `lookup`. Cached. |
+| `cointoss.sources.yahoofinance` | `get_info`, `get_prices`, `lookup`, and each industry's top and fastest-growing companies (`industry_listings`, #38). Cached. |
 | `cointoss.sources.coingecko` | Coin list, markets, detail, OHLC, market chart. Cached. |
-| `cointoss.universe` | `UniverseDefinition` with a revision log, Inclusions and Exclusions, pure rank-band evaluation. ADR-0007. |
+| `cointoss.universe` | `UniverseDefinition` with a revision log, Inclusions and Exclusions, pure evaluation of a rank band or a Listing Rule (#38). ADR-0007. |
 | `cointoss.prices` | `Bar`, `CorporateAction`, `Restatement`, source mapping, split-aware restatement detection. ADR-0009. |
-| `cointoss.store` | The only module that touches SQL. Eighteen tables, enforced pragmas, `SchemaVersion` with migrations. Membership by date or Instrument, bars resolved through Price Sources and dated by the session closed (Session Offset). ADR-0008. |
+| `cointoss.store` | The only module that touches SQL. Eighteen tables, enforced pragmas, `SchemaVersion` with migrations. Membership by date or Instrument, bars resolved through Price Sources and dated by the session closed (Session Offset). Schema version 3 stores each Universe Definition revision's rule kind (#38). ADR-0008. |
 | `cointoss.portfolio` | `Portfolio` owned by a User, single-leg `Trade` voided rather than deleted, `PortfolioPosition` derived on read with average cost (#32). Stored as `Portfolio` and `Trade`, schema version 2. ADR-0001. |
 | `cointoss.datasets` | Datasets read through `frame` (#27, ADR-0010): `instruments`, `bars`, `returns`, `membership`, `changes`, `runs`, and the owned `trades`, `positions` and `portfolio_value`, each holding only the caller's Portfolios and valued at resolved closes (#34). `load` into pandas for the explorer. |
 | `cointoss.ingest` | Pinning a typed ticker: the mandatory FIGI attempt, resolve or mint, retrying an unresolved Instrument. ADR-0004. The daily market sweep (#19): CoinGecko `markets` to Instruments, membership and the day's bars with market cap, written only within the bar window after 00:00 UTC and never over a bar already stored. An Inclusion the listing leaves out is fetched by its CoinGecko id (#33). |
@@ -163,7 +163,7 @@ early, because accumulated history is the one thing that cannot be produced late
    amendments). The universe exists to resolve tickers into Instruments and collect bars; ranking
    spaces and companies, and theme ETFs (Yahoo shows only an ETF's top ten holdings), wait. The
    curated, Inclusion-only stock universe is dropped. In order:
-   1. **Listing Rule (#38).** A second rule kind: `yahoo-industries` is the union of Yahoo's top
+   1. **Listing Rule (#38).** Done. A second rule kind: `yahoo-industries` is the union of Yahoo's top
       (up to 50) and fastest-growing (5) companies in each of 145 industries, about 2,600 US
       tickers. Absent from every list means out; no hysteresis.
    2. **Stock sweep (#39).** Its own trigger, weekdays after the US close. Evaluates the universe,

@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Literal, cast
+from enum import StrEnum
+from typing import Any, ClassVar, Literal, cast
 
 import yfinance as yf
 from lythonic.compose.namespace import nsnode, require_cache
+from pydantic import BaseModel, ConfigDict
+from yfinance.data import YfData
 
 from cointoss import FrameData
 
@@ -60,3 +63,105 @@ def lookup(query: str) -> FrameData:
     df = yf.Lookup(query).all
     df.insert(loc=0, column="ticker", value=df.index)  # pyright: ignore[reportUnknownMemberType]
     return FrameData.pd.from_frame(df)
+
+
+class IndustryList(StrEnum):
+    """Which of an industry's two published lists named a company."""
+
+    TOP = "top"
+    GROWTH = "growth"
+
+
+class IndustryListing(BaseModel):
+    """One company named by one of an industry's lists, under Yahoo's sector and industry keys."""
+
+    model_config: ClassVar[ConfigDict] = ConfigDict(frozen=True)
+
+    ticker: str
+    sector: str
+    industry: str
+    list: IndustryList
+
+
+# Yahoo has no query listing its sectors, so their keys are kept here, as yfinance keeps them.
+SECTORS: tuple[str, ...] = (
+    "basic-materials",
+    "communication-services",
+    "consumer-cyclical",
+    "consumer-defensive",
+    "energy",
+    "financial-services",
+    "healthcare",
+    "industrials",
+    "real-estate",
+    "technology",
+    "utilities",
+)
+
+
+_FINANCE_URL = "https://query1.finance.yahoo.com/v1/finance"
+
+
+def _finance(kind: Literal["sectors", "industries"], key: str) -> dict[str, Any]:
+    """Yahoo's sector or industry payload for `key`.
+
+    Fetched raw rather than through `yf.Sector` and `yf.Industry`, which log a failed fetch and
+    answer with empty lists: an industry that failed to load must not read as one that names
+    nobody, or every company it names would leave the universe.
+    """
+    params = {"formatted": "true", "withReturns": "true", "lang": "en-US", "region": "US"}
+    payload = cast(dict[str, Any], YfData().get_raw_json(f"{_FINANCE_URL}/{kind}/{key}", params))  # pyright: ignore[reportUnknownMemberType]
+    data = payload.get("data")
+    if not isinstance(data, dict):
+        raise LookupError(f"Yahoo answered {kind}/{key} with no data")
+    return cast(dict[str, Any], data)
+
+
+@require_cache
+@nsnode(tags=["api"])
+def sector_industries(sector: str) -> list[str]:
+    """The keys of the industries Yahoo lists under `sector`, in Yahoo's order."""
+    industries = cast(list[dict[str, Any]], _finance("sectors", sector).get("industries") or [])
+    # Yahoo leads the list with an "All Industries" row that has no key.
+    return [str(i["key"]) for i in industries if i.get("key")]
+
+
+@require_cache
+@nsnode(tags=["api"])
+def industry_companies(industry: str) -> list[IndustryListing]:
+    """The companies `industry`'s top (up to 50) and fastest-growing (5) lists name.
+
+    A company on both lists is named once by each.
+    """
+    data = _finance("industries", industry)
+    sector = data.get("sectorKey")
+    if not sector:
+        raise LookupError(f"Yahoo names no sector for industry {industry}")
+    named: list[IndustryListing] = []
+    for which, field in (
+        (IndustryList.TOP, "topCompanies"),
+        (IndustryList.GROWTH, "topGrowthCompanies"),
+    ):
+        companies = cast(list[dict[str, Any]], data.get(field) or [])
+        named.extend(
+            IndustryListing(
+                ticker=str(c["symbol"]), sector=str(sector), industry=industry, list=which
+            )
+            for c in companies
+            if c.get("symbol")
+        )
+    return named
+
+
+def industry_listings() -> list[IndustryListing]:
+    """Every company named by any industry's lists, walking each sector's industries.
+
+    About 2,600 US tickers over 145 industries in 11 sectors; each sector and industry query is
+    cached on its own, so a walk interrupted part-way resumes from the cache.
+    """
+    return [
+        listing
+        for sector in SECTORS
+        for industry in sector_industries(sector)
+        for listing in industry_companies(industry)
+    ]

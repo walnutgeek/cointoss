@@ -7,12 +7,14 @@ about the band" stay distinguishable from "the market moved".
 
 A Definition is a named, editable recipe, and editing appends a revision rather than
 overwriting, exactly as a `RiskModel` does -- the two modules are deliberate analogues and
-should read alike. A stock universe is a set of pinned Inclusions and no rule at all; a crypto
-universe is a market-cap rank band with Inclusions and Exclusions layered over it as standing
-policy rather than as one-off corrections that the next evaluation would undo.
+should read alike. A crypto universe is a market-cap rank band with Inclusions and Exclusions
+layered over it as standing policy rather than as one-off corrections that the next evaluation
+would undo. A stock universe is a Listing Rule: whatever a source's own published lists name on
+the day of the run (ADR-0007 amendment of 2026-11-28). `portfolio-held` has no rule at all and
+is nothing but its Inclusions.
 
-`evaluate` is a pure function of the parameters, a ranked list and the previous membership. It
-makes no source call, reads no database and knows no date, so an evaluation for any past day is
+`evaluate` is a pure function of the parameters, a ranked list or the listed Instruments, and
+the previous membership. It makes no source call, reads no database and knows no date, so an evaluation for any past day is
 ordinary rather than special. The band is expressed as two ranks, an entry and a wider exit, so
 a coin sitting on the boundary does not join and leave every day; rank rather than an absolute
 market cap, so a broad drawdown does not empty the universe and record a mass exodus that is
@@ -35,8 +37,10 @@ from cointoss.instrument import InstrumentId, Source
 
 __all__ = [
     "EvaluationRun",
+    "Listing",
     "MemberRole",
     "RaggedRule",
+    "RuleKind",
     "RunOutcome",
     "UniverseDefinition",
     "UniverseDefinitionRevision",
@@ -61,7 +65,30 @@ class UnknownRevision(UniverseError):
 
 
 class RaggedRule(UniverseError):
-    """A rank rule is missing part of itself, or its two ranks contradict each other."""
+    """A rule is missing part of itself, contradicts itself, or a recipe states two rules."""
+
+
+class RuleKind(StrEnum):
+    """Which of the two rules a recipe holds."""
+
+    RANK_BAND = "rank_band"
+    LISTING = "listing"
+
+
+class Listing(StrEnum):
+    """A list a source publishes of the companies it names, which a Listing Rule admits.
+
+    Yahoo publishes, for each of its industries, up to 50 top companies and 5 fastest-growing
+    ones; the two lists of every industry are one Listing each.
+    """
+
+    YAHOO_INDUSTRY_TOP = "yahoo-industry-top"
+    YAHOO_INDUSTRY_GROWTH = "yahoo-industry-growth"
+
+    @property
+    def source(self) -> Source:
+        """The source that publishes this list."""
+        return Source.YAHOO
 
 
 class MemberRole(StrEnum):
@@ -106,9 +133,11 @@ class EvaluationRun(BaseModel):
 class UniverseParameters(BaseModel):
     """A Universe Definition's recipe at one revision.
 
-    The rank rule is optional in whole: a stock universe has none and is nothing but its
-    Inclusions. When it is present both ranks are required, because one rank alone is not a band
-    and silently defaulting the other would invent a policy nobody wrote.
+    The rule is optional in whole, and is a rank band or a Listing Rule, never both:
+    `portfolio-held` has none and is nothing but its Inclusions. When a rank band is present both
+    ranks are required, because one rank alone is not a band and silently defaulting the other
+    would invent a policy nobody wrote. A Listing Rule is the non-empty set of `listings` it
+    admits from.
 
     Ranks are 1-based, matching how a ranked list is read aloud: the largest coin is rank 1, and
     `enter_rank=100` means "the top hundred".
@@ -118,6 +147,7 @@ class UniverseParameters(BaseModel):
 
     enter_rank: int | None = None
     exit_rank: int | None = None
+    listings: frozenset[Listing] = frozenset()
     inclusions: frozenset[InstrumentId] = frozenset()
     exclusions: frozenset[InstrumentId] = frozenset()
 
@@ -126,6 +156,11 @@ class UniverseParameters(BaseModel):
         enter, leave = self.enter_rank, self.exit_rank
         if enter is None and leave is None:
             return self
+        if self.listings:
+            raise RaggedRule(
+                "the rule is a rank band or a Listing Rule, never both; "
+                "clear enter_rank and exit_rank or listings"
+            )
         if enter is None or leave is None:
             missing = "enter_rank" if enter is None else "exit_rank"
             raise RaggedRule(f"a rank rule is present in whole or not at all; {missing} is missing")
@@ -139,9 +174,18 @@ class UniverseParameters(BaseModel):
         return self
 
     @property
+    def rule_kind(self) -> RuleKind | None:
+        """Which rule drives membership, None when it is Inclusions alone."""
+        if self.enter_rank is not None:
+            return RuleKind.RANK_BAND
+        if self.listings:
+            return RuleKind.LISTING
+        return None
+
+    @property
     def has_rule(self) -> bool:
-        """Whether membership is driven by a rank band at all, or by Inclusions alone."""
-        return self.enter_rank is not None
+        """Whether membership is driven by a rule at all, or by Inclusions alone."""
+        return self.rule_kind is not None
 
     def pinned(self, role: MemberRole, instrument_id: InstrumentId | None) -> UniverseParameters:
         """These parameters with `instrument_id` added to the set `role` names.
@@ -339,10 +383,18 @@ def _populated(parameters: UniverseParameters) -> list[str]:
 
 def evaluate(
     parameters: UniverseParameters,
-    ranked: Sequence[InstrumentId] | Mapping[InstrumentId, int],
+    ranked: Sequence[InstrumentId] | Mapping[InstrumentId, int] = (),
     previous: Iterable[InstrumentId] = (),
+    *,
+    listed: Iterable[tuple[InstrumentId, Listing]] = (),
 ) -> frozenset[InstrumentId]:
-    """The membership a recipe produces from one ranked list and the membership before it.
+    """The membership a recipe produces from the run's source data and the membership before it.
+
+    A rank band reads `ranked` and `previous`; a Listing Rule reads `listed`, each Instrument
+    with a list that named it, and admits an Instrument named by any of the lists the rule
+    names. A Listing Rule has no hysteresis, so `previous` plays no part in it: an Instrument
+    absent from every list is out at this run (ADR-0007 amendment of 2026-11-28). Each rule
+    ignores the other's input.
 
     `ranked` is ordered by descending market cap, so position 1 is the largest; where an id
     appears twice its best rank is the one that counts. A mapping gives each id its rank outright,
@@ -353,10 +405,10 @@ def evaluate(
     `enter_rank` or better. An id absent from `ranked` entirely is out of the rule's reach
     regardless of what it was before -- a coin no source ranks has no rank to be inside a band.
 
-    Composition is `(rule output | inclusions) - exclusions`, exclusions applied last, so an
+    Composition for either rule is `(rule output | inclusions) - exclusions`, exclusions applied last, so an
     instrument both included and excluded resolves to excluded and the answer does not depend on
-    an ordering accident. A Definition with no rule is its Inclusions alone, which is the stock
-    universe. An empty result is a result: nothing here raises on one.
+    an ordering accident. A Definition with no rule is its Inclusions alone, which is
+    `portfolio-held`. An empty result is a result: nothing here raises on one.
 
     >>> btc, eth, sol = (InstrumentId(f"crypto.native.{s}") for s in ("btc", "eth", "sol"))
     >>> band = UniverseParameters(enter_rank=1, exit_rank=2)
@@ -368,6 +420,9 @@ def evaluate(
     frozenset({InstrumentId('crypto.native.btc')})
     >>> evaluate(band, {eth: 2, sol: 3})
     frozenset()
+    >>> top = UniverseParameters(listings=frozenset({Listing.YAHOO_INDUSTRY_TOP}))
+    >>> evaluate(top, listed=[(eth, Listing.YAHOO_INDUSTRY_TOP)], previous={btc})
+    frozenset({InstrumentId('crypto.native.eth')})
     """
     rank: dict[InstrumentId, int] = {}
     if isinstance(ranked, Mapping):
@@ -376,7 +431,9 @@ def evaluate(
         for position, instrument_id in enumerate(ranked, start=1):
             rank.setdefault(instrument_id, position)
 
-    members: set[InstrumentId] = set()
+    members: set[InstrumentId] = {
+        instrument_id for instrument_id, listing in listed if listing in parameters.listings
+    }
     enter, leave = parameters.enter_rank, parameters.exit_rank
     if enter is not None and leave is not None:
         standing = frozenset(previous)

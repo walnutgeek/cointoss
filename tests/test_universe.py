@@ -18,8 +18,10 @@ import pytest
 
 from cointoss.instrument import InstrumentId, Source
 from cointoss.universe import (
+    Listing,
     MemberRole,
     RaggedRule,
+    RuleKind,
     UniverseDefinition,
     UniverseError,
     UniverseMemberRecord,
@@ -335,3 +337,70 @@ def test_the_projection_separates_the_two_roles() -> None:
         exclusions=resolved_members(records, MemberRole.EXCLUSION, 1),
     )
     assert evaluate(parameters, RANKED) == frozenset({BTC, ETH, SOL, XRP})
+
+
+# -- The Listing Rule --
+
+TOP = Listing.YAHOO_INDUSTRY_TOP
+GROWTH = Listing.YAHOO_INDUSTRY_GROWTH
+NVDA = InstrumentId("stock.us.nvda")
+INDUSTRIES = UniverseParameters(listings=frozenset({TOP, GROWTH}))
+
+
+def test_a_recipe_with_both_a_rank_band_and_a_listing_rule_is_refused() -> None:
+    with pytest.raises(RaggedRule, match="never both"):
+        UniverseParameters(enter_rank=100, exit_rank=120, listings=frozenset({TOP}))
+    with pytest.raises(RaggedRule, match="never both"):
+        definition().edited(Q1, listings=frozenset({TOP}))
+
+
+def test_each_rule_kind_is_named() -> None:
+    assert TOP_THREE.rule_kind is RuleKind.RANK_BAND
+    assert INDUSTRIES.rule_kind is RuleKind.LISTING
+    assert INDUSTRIES.has_rule is True
+    assert UniverseParameters().rule_kind is None
+
+
+def test_a_listing_rule_admits_the_listed_plus_inclusions_minus_exclusions() -> None:
+    recipe = INDUSTRIES.model_copy(
+        update={"inclusions": frozenset({BTC}), "exclusions": frozenset({MSFT})}
+    )
+    listed = [(AAPL, TOP), (MSFT, TOP), (NVDA, GROWTH), (NVDA, TOP)]
+    assert evaluate(recipe, listed=listed) == frozenset({AAPL, NVDA, BTC})
+
+
+def test_an_instrument_absent_from_every_list_leaves_on_the_next_run() -> None:
+    """No hysteresis: the source decides who is named, so a standing member has no grace."""
+    first = evaluate(INDUSTRIES, listed=[(AAPL, TOP), (MSFT, GROWTH)])
+    assert first == frozenset({AAPL, MSFT})
+    assert evaluate(INDUSTRIES, listed=[(AAPL, TOP)], previous=first) == frozenset({AAPL})
+
+
+def test_only_the_lists_the_rule_names_admit() -> None:
+    growth_only = UniverseParameters(listings=frozenset({GROWTH}))
+    assert evaluate(growth_only, listed=[(AAPL, TOP), (NVDA, GROWTH)]) == frozenset({NVDA})
+
+
+def test_a_listing_rule_ignores_a_ranking_and_a_rank_band_ignores_listings() -> None:
+    assert evaluate(INDUSTRIES, RANKED) == frozenset()
+    assert evaluate(TOP_THREE, RANKED, listed=[(AAPL, TOP)]) == frozenset({BTC, ETH, SOL})
+
+
+def test_changing_the_rule_kind_is_an_ordinary_revision() -> None:
+    switched = definition().edited(
+        Q1, enter_rank=None, exit_rank=None, listings=frozenset({TOP, GROWTH})
+    )
+    assert switched.revision == 2
+    assert switched.revisions[1].changed == ("enter_rank", "exit_rank", "listings")
+    assert switched.parameters_at(1).rule_kind is RuleKind.RANK_BAND
+    assert switched.parameters.rule_kind is RuleKind.LISTING
+    back = UniverseDefinition.model_validate_json(switched.model_dump_json())
+    assert back == switched
+
+
+def test_a_listing_definition_records_its_lists_as_changed_at_creation() -> None:
+    assert definition(INDUSTRIES).revisions[0].changed == ("listings",)
+
+
+def test_each_listing_names_its_source() -> None:
+    assert {listing.source for listing in Listing} == {Source.YAHOO}

@@ -1,13 +1,24 @@
-"""`cointoss.sources.yahoofinance` over a stubbed `yf.Ticker`; nothing touches the network."""
+"""`cointoss.sources.yahoofinance` over stubbed yfinance calls; nothing touches the network."""
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from unittest.mock import patch
 
 import pandas as pd
 import pytest
 
-from cointoss.sources.yahoofinance import NoSuchTicker, get_prices, search_pairs
+from cointoss.sources.yahoofinance import (
+    IndustryList,
+    IndustryListing,
+    NoSuchTicker,
+    get_prices,
+    industry_companies,
+    industry_listings,
+    search_pairs,
+    sector_industries,
+)
 
 
 def test_an_empty_history_raises_no_such_ticker():
@@ -43,3 +54,74 @@ def test_search_keeps_the_crypto_usd_tickers_of_the_symbol_with_any_numeric_suff
         found = search_pairs("pepe")
     assert search.call_args.args == ("pepe USD",)
     assert found == ["PEPE24478-USD", "pepe-usd"]
+
+
+# -- Industry lists, against payloads recorded from Yahoo on 2026-11-28 --
+
+DATA = Path(__file__).parent / "data"
+
+
+def recorded(url: str, *_: object) -> dict[str, object]:
+    """Yahoo's answer to a sector or industry query, from the recorded payloads."""
+    kind, key = url.rstrip("/").split("/")[-2:]
+    fixture = {
+        ("sectors", "technology"): "yahoo_sector_technology.json",
+        ("industries", "semiconductors"): "yahoo_industry_semiconductors.json",
+    }[(kind, key)]
+    return json.loads((DATA / fixture).read_text())
+
+
+def test_a_sector_names_its_industries_and_skips_the_all_industries_row():
+    with patch("yfinance.data.YfData.get_raw_json", side_effect=recorded):
+        industries = sector_industries("technology")
+    assert len(industries) == 12
+    assert industries[:2] == ["semiconductors", "software-infrastructure"]
+
+
+def test_an_industry_names_its_top_and_growth_companies_with_sector_and_industry():
+    with patch("yfinance.data.YfData.get_raw_json", side_effect=recorded):
+        listed = industry_companies("semiconductors")
+    top = [r.ticker for r in listed if r.list is IndustryList.TOP]
+    growth = [r.ticker for r in listed if r.list is IndustryList.GROWTH]
+    assert len(top) == 47
+    assert top[0] == "NVDA"
+    assert growth == ["MU", "SMTC", "SITM", "CRDO", "CEVA"]
+    assert {(r.sector, r.industry) for r in listed} == {("technology", "semiconductors")}
+
+
+def test_an_industry_with_no_lists_names_nobody():
+    empty = {"data": {"key": "shell-companies", "sectorKey": "financial-services"}}
+    with patch("yfinance.data.YfData.get_raw_json", return_value=empty):
+        assert industry_companies("shell-companies") == []
+
+
+def test_the_listings_walk_every_sector_and_each_of_its_industries():
+    def industries(sector: str) -> list[str]:
+        return [f"{sector}-a", f"{sector}-b"] if sector in ("energy", "utilities") else []
+
+    def companies(industry: str) -> list[IndustryListing]:
+        sector = industry.rsplit("-", 1)[0]
+        return [
+            IndustryListing(ticker="X", sector=sector, industry=industry, list=IndustryList.TOP)
+        ]
+
+    with (
+        patch("cointoss.sources.yahoofinance.sector_industries", side_effect=industries) as s,
+        patch("cointoss.sources.yahoofinance.industry_companies", side_effect=companies),
+    ):
+        listed = industry_listings()
+    assert s.call_count == 11
+    assert [r.industry for r in listed] == ["energy-a", "energy-b", "utilities-a", "utilities-b"]
+
+
+def test_an_industry_that_fails_to_load_raises_rather_than_naming_nobody():
+    with (
+        patch("yfinance.data.YfData.get_raw_json", side_effect=ConnectionError("502 Bad Gateway")),
+        pytest.raises(ConnectionError),
+    ):
+        industry_companies("semiconductors")
+    with (
+        patch("yfinance.data.YfData.get_raw_json", return_value={"finance": {"error": "x"}}),
+        pytest.raises(LookupError, match="no data"),
+    ):
+        industry_companies("semiconductors")

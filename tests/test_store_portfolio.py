@@ -4,8 +4,8 @@ A Portfolio belongs to one woodglue User and holds single-leg Trades. Positions 
 read: a position as of a date counts every Trade up to the end of that date in UTC, skips voided
 Trades, folds Instruments through Supersession, and averages cost over the Trades that carry one.
 
-The migration test builds a file at the previous schema version by opening a `Store` over the
-schema as it stood then, writes data into it, and reopens it with the shipped schema.
+The migration test builds a file at version 1, before the Portfolio tables, by opening a `Store`
+over the schema without them, writes data into it, and reopens it with the shipped schema.
 """
 
 from __future__ import annotations
@@ -214,16 +214,15 @@ def test_positions_are_per_portfolio(db_path: Path):
         assert store.positions_at(paper.id, D1) == [PortfolioPosition(btc, 9.0, None)]
 
 
-def test_a_store_at_the_previous_schema_version_migrates_and_keeps_its_data(db_path: Path):
+def test_a_store_at_version_1_migrates_and_keeps_its_data(db_path: Path):
     previous = Schema([t for t in TABLES if t not in (PortfolioRow, TradeRow)])
-    with Store(db_path, schema=previous, version=SCHEMA_VERSION - 1, migrations=[]) as old:
+    with Store(db_path, schema=previous, version=1, migrations=[]) as old:
         (btc,) = coins(old, "BTC")
         old.save_universe(UniverseDefinition.create("top", UniverseParameters(), D1))
         assert PortfolioRow.get_table_name() not in old._existing_tables()  # pyright: ignore[reportPrivateUsage]
     with Store(db_path) as store:
         assert [row.version for row in SchemaVersion.select(store.conn)] == [
-            SCHEMA_VERSION - 1,
-            SCHEMA_VERSION,
+            *range(1, SCHEMA_VERSION + 1)
         ]
         assert store.load_instrument(btc) is not None
         assert store.universe_names() == ["top"]
@@ -234,9 +233,9 @@ def test_a_store_at_the_previous_schema_version_migrates_and_keeps_its_data(db_p
 
 def test_the_migration_step_adds_the_portfolio_tables_without_relying_on_open(db_path: Path):
     previous = Schema([t for t in TABLES if t not in (PortfolioRow, TradeRow)])
-    with Store(db_path, schema=previous, version=SCHEMA_VERSION - 1, migrations=[]):
+    with Store(db_path, schema=previous, version=1, migrations=[]):
         pass
-    (step,) = [m for m in MIGRATIONS if m.to_version == SCHEMA_VERSION]
+    (step,) = [m for m in MIGRATIONS if m.to_version == 2]
     with closing(sqlite3.connect(db_path)) as conn:
         step.apply(conn)
         step.apply(conn)
