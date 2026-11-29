@@ -26,6 +26,8 @@ import pytest
 import tornado.testing
 import yaml
 from lythonic.compose.namespace import Namespace
+from lythonic.exposure import ExposureMatrixBuilder
+from lythonic.universe import Universe
 from typing_extensions import override
 from woodglue.apps.rpc import _serialize_result  # pyright: ignore[reportPrivateUsage]
 from woodglue.apps.server import create_app
@@ -54,6 +56,8 @@ from cointoss.instrument import (
     SupersessionCycle,
 )
 from cointoss.prices import Bar
+from cointoss.series import ExposureSemantics, ExposureSeries
+from cointoss.stocks import YAHOO_INDUSTRY
 from cointoss.store import Store, TooManyRows
 from cointoss.universe import UniverseDefinition, UniverseParameters
 
@@ -115,6 +119,32 @@ def seed(db: Path) -> None:
         store.record_membership("top", day(1), [btc, eth])
         store.record_membership("top", day(3), [btc, eth, sol])
         store.record_membership("top", day(5), [btc, eth])
+        store.save_exposure_series(industries(btc, eth, sol))
+
+
+SEMIS, SOFTWARE, OIL = (
+    "technology/semiconductors",
+    "technology/software-infrastructure",
+    "energy/oil-gas-integrated",
+)
+
+
+def industries(btc: InstrumentId, eth: InstrumentId, sol: InstrumentId) -> ExposureSeries:
+    """BTC in semiconductors and ETH in oil from day 1; on day 4 BTC moves and SOL joins."""
+    series = ExposureSeries(
+        name=YAHOO_INDUSTRY,
+        targets=Universe([OIL, SEMIS, SOFTWARE]),
+        semantics=ExposureSemantics.SCORE,
+    )
+    for when, rows in (
+        (day(1), {btc: SEMIS, eth: OIL}),
+        (day(4), {btc: SOFTWARE, eth: OIL, sol: SEMIS}),
+    ):
+        builder = ExposureMatrixBuilder(targets=[OIL, SEMIS, SOFTWARE])
+        for subject, target in rows.items():
+            builder.set_exposure(str(subject), target, 1.0)
+        series = series.append(when, builder.build())
+    return series
 
 
 BTC, ETH, SOL = (InstrumentId(f"crypto.native.{s}") for s in ("btc", "eth", "sol"))
@@ -153,6 +183,7 @@ def test_datasets_lists_each_with_typed_columns_and_a_params_schema(ns: Namespac
     listed = _serialize_result(ns.get("data:datasets")())
     assert [d["name"] for d in listed] == [
         "instruments",
+        "industries",
         "bars",
         "returns",
         "membership",
@@ -194,6 +225,28 @@ def test_instruments_lists_every_instrument(ns: Namespace):
         (SOL, "SOL", "yahoo,coingecko", "2024-03-01"),
     ]
     assert pick(frame(ns, "instruments", instruments=[ETH]), "symbol") == [("ETH",)]
+
+
+def test_industries_are_the_latest_entry_unless_a_date_is_given(ns: Namespace):
+    columns = ("instrument_id", "symbol", "sector", "industry", "as_of")
+    assert pick(frame(ns, "industries"), *columns) == [
+        (ETH, "ETH", "energy", "oil-gas-integrated", iso(4)),
+        (SOL, "SOL", "technology", "semiconductors", iso(4)),
+        (BTC, "BTC", "technology", "software-infrastructure", iso(4)),
+    ]
+    assert pick(frame(ns, "industries", date=iso(3)), "instrument_id", "industry", "as_of") == [
+        (ETH, "oil-gas-integrated", iso(1)),
+        (BTC, "semiconductors", iso(1)),
+    ]
+    assert frame(ns, "industries", date="2024-02-29") == []
+
+
+def test_industries_filter_by_sector_and_industry(ns: Namespace):
+    assert pick(frame(ns, "industries", sector="technology"), "symbol") == [("SOL",), ("BTC",)]
+    assert pick(frame(ns, "industries", industry="semiconductors"), "symbol") == [("SOL",)]
+    assert frame(ns, "industries", sector="energy", industry="semiconductors") == []
+    with pytest.raises(BadRequest, match="no sector 'tech'"):
+        frame(ns, "industries", sector="tech")
 
 
 def test_bars_resolve_through_price_sources_unless_a_source_is_named(ns: Namespace):

@@ -13,9 +13,20 @@ declared in configuration. Each run, for one US session:
 - evaluates the Listing Rule and records the membership and one Evaluation Run;
 - retries the FIGI attempt of every stock Instrument that was unresolved when the run began,
   anchoring each that OpenFIGI now answers. Crypto has no retry runner yet;
+- records which industry Yahoo lists each Instrument under, in the `yahoo-industry` Exposure
+  Series, when that differs from its latest entry;
 - fetches and writes the session's stock bars (`cointoss.stock_bars`, #40): whole histories
   for stocks new to them, a trailing window for the rest, and a whole history again after a
   split or dividend.
+
+`yahoo-industry` relates Instruments to Yahoo's industries, each keyed `{sector}/{industry}` so
+the sector travels with it, as an unscaled score: 1 where an industry's lists name the
+Instrument. Its target axis is the industries Yahoo had on the first run, fixed for the life of
+the Series; a listing under an industry outside it is logged and left out, since a new taxonomy
+is a new Series. An Instrument absent from every list today keeps the industries it was last
+listed under: membership already records who is listed, and an entry per change in it would
+store a matrix of 2,600 rows nearly every day. So an entry is appended only when an Instrument
+is listed for the first time or under other industries than before, dated by the session.
 
 OpenFIGI is asked once per run for every ticker not held and every retry together, in batches
 of the client's size, 10 anonymously or 100 with `OPENFIGI_API_KEY`, paced to its rate limit and
@@ -46,6 +57,8 @@ from datetime import date, datetime, time, timedelta
 from typing import ClassVar
 from zoneinfo import ZoneInfo
 
+from lythonic.exposure import ExposureMatrixBuilder
+from lythonic.universe import Universe
 from pydantic import BaseModel, ConfigDict
 
 from cointoss.ingest import (
@@ -66,8 +79,15 @@ from cointoss.instrument import (
     normalize_symbol,
 )
 from cointoss.prices import as_utc
+from cointoss.series import ExposureSemantics, ExposureSeries
 from cointoss.sources.openfigi import RATE_LIMIT_RETRIES, OpenFigiClient
-from cointoss.sources.yahoofinance import IndustryList, IndustryListing, industry_listings
+from cointoss.sources.yahoofinance import (
+    Industry,
+    IndustryList,
+    IndustryListing,
+    industries,
+    industry_listings,
+)
 from cointoss.stock_bars import StockBarsReport, stock_bars
 from cointoss.store import Store
 from cointoss.universe import (
@@ -82,6 +102,7 @@ __all__ = [
     "SCOPE",
     "US_CLOSE",
     "YAHOO_INDUSTRIES",
+    "YAHOO_INDUSTRY",
     "StockSweepReport",
     "session_date",
     "sweep_stocks",
@@ -95,6 +116,9 @@ YAHOO_INDUSTRIES = "yahoo-industries"
 YAHOO_INDUSTRIES_PARAMETERS = UniverseParameters(
     listings=frozenset({Listing.YAHOO_INDUSTRY_TOP, Listing.YAHOO_INDUSTRY_GROWTH})
 )
+
+YAHOO_INDUSTRY = "yahoo-industry"
+"""The Exposure Series of which industries Yahoo lists each Instrument under."""
 
 SCOPE = "us"
 """Yahoo's industry lists name US listings."""
@@ -136,8 +160,9 @@ class StockSweepReport(BaseModel):
     pinned by Ticker History, `resolved` those a FIGI hit pinned and `unresolved` those pinned
     to an Instrument with no FIGI anchor. `skipped` maps a ticker no single Instrument could be
     named for to why. `retried` counts the unresolved stock Instruments whose FIGI attempt was
-    retried, and `anchored` those it anchored. `run` is the session's Evaluation Run, and
-    `bars` what was fetched and written of the stocks' bars.
+    retried, and `anchored` those it anchored. `run` is the session's Evaluation Run,
+    `industries_changed` whether a `yahoo-industry` entry was appended, and `bars` what was
+    fetched and written of the stocks' bars.
     """
 
     model_config: ClassVar[ConfigDict] = ConfigDict(frozen=True)
@@ -153,6 +178,7 @@ class StockSweepReport(BaseModel):
     retried: int = 0
     anchored: list[InstrumentId] = []
     run: EvaluationRun | None = None
+    industries_changed: bool = False
     bars: StockBarsReport | None = None
 
 
@@ -176,7 +202,8 @@ async def sweep_stocks(
         log.info("stock sweep %s: already swept", session)
         return StockSweepReport(at=moment, session=session, already_swept=True)
 
-    listed = await asyncio.to_thread(industry_listings)
+    walked = await asyncio.to_thread(industries)
+    listed = await asyncio.to_thread(industry_listings, walked)
     tickers = _distinct_tickers(listed)
     skipped: dict[str, str] = {}
     held: dict[str, InstrumentId] = {}
@@ -205,6 +232,7 @@ async def sweep_stocks(
         definition = _definition(store, session)
         pinned, counts = _pin(store, tickers, held, by_ticker, session, skipped)
         run = _evaluate_once(store, definition, listed, pinned, session, moment)
+        industries_changed = _record_industries(store, walked, listed, pinned, session)
         anchored = _retry(store, retries, session)
     bars = await stock_bars(store, moment, session, lock=lock)
 
@@ -220,11 +248,12 @@ async def sweep_stocks(
         retried=len(retries),
         anchored=anchored,
         run=run,
+        industries_changed=industries_changed,
         bars=bars,
     )
     log.info(
         "stock sweep %s: listed %d, held %d, resolved %d, unresolved %d, skipped %d, "
-        "retried %d, anchored %d",
+        "retried %d, anchored %d, industries changed %s",
         session,
         report.listed,
         report.held,
@@ -233,6 +262,7 @@ async def sweep_stocks(
         len(report.skipped),
         report.retried,
         len(report.anchored),
+        report.industries_changed,
     )
     return report
 
@@ -322,6 +352,66 @@ def _evaluate_once(
     return store.record_membership(
         definition.name, session, members, revision=definition.revision, run_at=moment
     )
+
+
+def _industry_key(sector: str, industry: str) -> str:
+    return f"{sector}/{industry}"
+
+
+def _record_industries(
+    store: Store,
+    walked: list[Industry],
+    listed: list[IndustryListing],
+    pinned: dict[str, InstrumentId],
+    session: date,
+) -> bool:
+    """Append `session`'s `yahoo-industry` entry if it differs from the latest; whether it did.
+
+    A session with an entry, or one before it, appends nothing.
+    """
+    latest = store.exposure_series_at(YAHOO_INDUSTRY)
+    if latest is None:
+        series = ExposureSeries(
+            name=YAHOO_INDUSTRY,
+            targets=Universe(sorted({_industry_key(w.sector, w.industry) for w in walked})),
+            semantics=ExposureSemantics.SCORE,
+        )
+        rows: dict[str, set[str]] = {}
+    else:
+        if latest.dates()[-1] >= session:
+            return False
+        series = latest
+        before = latest.as_of(session)
+        rows = {s: set(before.exposures_of(s)) for s in before.subjects}
+    listed_under: dict[str, set[str]] = {}
+    outside: set[str] = set()
+    for listing in listed:
+        instrument_id = pinned.get(normalize_symbol(listing.ticker))
+        if instrument_id is None:
+            continue
+        key = _industry_key(listing.sector, listing.industry)
+        if key not in series.targets:
+            outside.add(key)
+            continue
+        listed_under.setdefault(str(instrument_id), set()).add(key)
+    if outside:
+        log.warning(
+            "stock sweep %s: %s outside the %s axis: %s",
+            session,
+            "industries" if len(outside) > 1 else "industry",
+            YAHOO_INDUSTRY,
+            sorted(outside),
+        )
+    rows.update(listed_under)
+    builder = ExposureMatrixBuilder(subjects=sorted(rows), targets=series.targets)
+    for subject, keys in rows.items():
+        builder.set_exposures(subject, dict.fromkeys(keys, 1.0))
+    matrix = builder.build()
+    if latest is not None and matrix == latest.as_of(session):
+        return False
+    store.save_exposure_series(series.append(session, matrix))
+    log.info("stock sweep %s: %s appended", session, YAHOO_INDUSTRY)
+    return True
 
 
 def _retry(

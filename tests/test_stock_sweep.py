@@ -35,8 +35,9 @@ from cointoss.instrument import (
     InstrumentType,
     Source,
 )
+from cointoss.series import ExposureSemantics
 from cointoss.sources.openfigi import OpenFigiClient
-from cointoss.stocks import YAHOO_INDUSTRIES, StockSweepReport, sweep_stocks
+from cointoss.stocks import YAHOO_INDUSTRIES, YAHOO_INDUSTRY, StockSweepReport, sweep_stocks
 from cointoss.store import Store
 from cointoss.universe import Listing, RuleKind, RunOutcome
 
@@ -273,6 +274,119 @@ async def test_every_fetch_happens_before_the_lock_and_every_write_inside_it(sto
     assert len(entered) == 2
     assert entered[0] == dict.fromkeys(entered[0], 0)
     assert store.conn.execute("SELECT COUNT(*) FROM Bar").fetchone()[0] == 94
+
+
+# -- The yahoo-industry Exposure Series --
+
+SEMIS = "technology/semiconductors"
+SOFTWARE = "technology/software-infrastructure"
+
+
+def relisted(move: str | None = None, drop: str | None = None) -> Any:
+    """Yahoo's payloads with `move` listed under software-infrastructure instead, `drop` nowhere."""
+
+    def answer(url: str, *args: object) -> dict[str, Any]:
+        payload = yahoo(url, *args)
+        data = payload["data"]
+        for field in ("topCompanies", "topGrowthCompanies"):
+            if field in data:
+                data[field] = [c for c in data[field] if c["symbol"] not in (move, drop)]
+        if url.endswith("industries/software-infrastructure"):
+            semis = json.loads((DATA / "yahoo_industry_semiconductors.json").read_text())
+            data["topCompanies"] = [c for c in semis["data"]["topCompanies"] if c["symbol"] == move]
+        return payload
+
+    return patch("yfinance.data.YfData.get_raw_json", side_effect=answer)
+
+
+async def test_the_first_run_appends_one_industry_entry(store: Store):
+    with sources():
+        report = await run(store, FRIDAY)
+
+    assert report.industries_changed
+    series = store.load_exposure_series(YAHOO_INDUSTRY)
+    assert series is not None and series.dates() == (date(2026, 11, 27),)
+    assert series.semantics is ExposureSemantics.SCORE
+    # The axis is every industry Yahoo lists, named or not.
+    assert len(series.targets) == 12 and SEMIS in series.targets and SOFTWARE in series.targets
+    matrix = series.as_of(date(2026, 11, 27))
+    assert len(matrix.subjects) == 47
+    assert matrix.exposures_of(str(NVDA)) == {SEMIS: 1.0}
+    assert matrix.exposures_to(SOFTWARE) == {}
+
+
+async def test_an_unchanged_run_appends_no_industry_entry(store: Store):
+    with sources():
+        await run(store, FRIDAY)
+    with sources():
+        later = await run(store, MONDAY)
+    assert not later.industries_changed
+    series = store.load_exposure_series(YAHOO_INDUSTRY)
+    assert series is not None and series.dates() == (date(2026, 11, 27),)
+
+
+async def test_a_forced_run_appends_no_second_entry_for_its_session(store: Store):
+    with sources():
+        await run(store, FRIDAY)
+    with sources(), relisted(move="NVDA"):
+        forced = await run(store, FRIDAY + timedelta(hours=1), force=True)
+    assert not forced.industries_changed
+    series = store.load_exposure_series(YAHOO_INDUSTRY)
+    assert series is not None and len(series.dates()) == 1
+
+
+async def test_a_company_moving_industry_appends_one_entry(store: Store):
+    with sources():
+        await run(store, FRIDAY)
+    with sources(), relisted(move="NVDA"):
+        moved = await run(store, MONDAY)
+    with sources(), relisted(move="NVDA"):
+        again = await run(store, MONDAY + timedelta(days=1))
+
+    assert moved.industries_changed and not again.industries_changed
+    series = store.load_exposure_series(YAHOO_INDUSTRY)
+    assert series is not None
+    assert series.dates() == (date(2026, 11, 27), date(2026, 11, 30))
+    assert series.trace(str(NVDA), SOFTWARE) == {
+        date(2026, 11, 27): 0.0,
+        date(2026, 11, 30): 1.0,
+    }
+    assert [(c.subject, c.target) for c in series.change(FRIDAY.date(), MONDAY.date())] == [
+        (str(NVDA), SEMIS),
+        (str(NVDA), SOFTWARE),
+    ]
+
+
+async def test_a_company_no_longer_listed_keeps_its_industry(store: Store):
+    with sources():
+        await run(store, FRIDAY)
+    with sources(), relisted(drop="PXLW"):
+        later = await run(store, MONDAY)
+    assert later.run is not None and later.run.n_dropped == 1
+    assert not later.industries_changed
+    latest = store.exposure_series_at(YAHOO_INDUSTRY)
+    assert latest is not None
+    assert latest.as_of(MONDAY.date()).exposures_of("stock.us.pxlw") == {SEMIS: 1.0}
+
+
+async def test_a_listing_under_an_industry_outside_the_axis_is_left_out(
+    store: Store, caplog: pytest.LogCaptureFixture
+):
+    with sources():
+        await run(store, FRIDAY)
+
+    def renamed(url: str, *args: object) -> dict[str, Any]:
+        payload = yahoo(url, *args)
+        if url.endswith("sectors/technology"):
+            payload["data"]["industries"].append({"key": "quantum", "name": "Quantum"})
+        if url.endswith("industries/quantum"):
+            payload["data"]["topCompanies"] = [{"symbol": "NVDA"}]
+        return payload
+
+    with sources(), patch("yfinance.data.YfData.get_raw_json", side_effect=renamed):
+        later = await run(store, MONDAY)
+    assert not later.industries_changed
+    assert "technology/quantum" in caplog.text
 
 
 # -- The golden file --

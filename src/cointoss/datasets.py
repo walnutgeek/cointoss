@@ -36,6 +36,8 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationEr
 
 from cointoss.instrument import InstrumentId, Source
 from cointoss.portfolio import Portfolio, PortfolioPosition, Trade, UserId, derive_positions
+from cointoss.sources.yahoofinance import SECTORS
+from cointoss.stocks import YAHOO_INDUSTRY
 from cointoss.store import Store, TooManyRows, UnknownInstrument, UnknownPortfolio
 
 if TYPE_CHECKING:
@@ -208,6 +210,24 @@ class InstrumentParams(_Params):
     )
 
 
+class IndustryParams(_Params):
+    date: IsoDate | None = Field(
+        default=None, description="Date the industries are in force on; the latest if omitted"
+    )
+    sector: str | None = Field(
+        default=None, description="Yahoo sector key to narrow to, such as technology"
+    )
+    industry: str | None = Field(
+        default=None, description="Yahoo industry key to narrow to, such as semiconductors"
+    )
+
+    @model_validator(mode="after")
+    def _known_sector(self) -> Self:
+        if self.sector is not None and self.sector not in SECTORS:
+            raise ValueError(f"no sector {self.sector!r}; known: {', '.join(SECTORS)}")
+        return self
+
+
 class _RangeParams(_Params):
     start: IsoDate = Field(description="First date of the range, inclusive (YYYY-MM-DD)")
     end: IsoDate = Field(description="Last date of the range, inclusive (YYYY-MM-DD)")
@@ -322,6 +342,34 @@ def _instrument_rows(store: Store, params: InstrumentParams) -> list[tuple[Any, 
         )
         for i in sorted(instruments, key=lambda i: str(i.id))
     ]
+
+
+def _industry_rows(store: Store, params: IndustryParams) -> list[tuple[Any, ...]]:
+    series = store.exposure_series_at(YAHOO_INDUSTRY, params.date)
+    if series is None:
+        return []
+    (entry,) = series.entries
+    instruments = {i.id: i for i in store.load_instruments()}
+    rows: list[tuple[Any, ...]] = []
+    for subject in entry.matrix.subjects:
+        instrument = instruments.get(InstrumentId(subject))
+        # A subject's own row is kept when the subject is not stored, rather than dropped.
+        while instrument is not None and instrument.superseded_by is not None:
+            instrument = instruments.get(instrument.superseded_by)
+        for target in entry.matrix.exposures_of(subject):
+            sector, industry = target.split("/", 1)
+            if params.sector not in (None, sector) or params.industry not in (None, industry):
+                continue
+            rows.append(
+                (
+                    subject if instrument is None else str(instrument.id),
+                    None if instrument is None else instrument.symbol,
+                    sector,
+                    industry,
+                    entry.as_of,
+                )
+            )
+    return sorted(rows, key=lambda r: (r[2], r[3], r[0]))
 
 
 def _bar_rows(store: Store, params: PriceParams) -> list[tuple[Any, ...]]:
@@ -560,6 +608,28 @@ DATASETS: dict[str, AnyDataset] = {
                 _col("superseded_by", STR, A, "Instrument Id this one was found to be, if any"),
             ),
             rows=_instrument_rows,
+        ),
+        Dataset(
+            name="industries",
+            description=(
+                "The industry and sector Yahoo lists each stock under on `date`, one row per "
+                "Instrument and industry, from the `yahoo-industry` Exposure Series. A stock no "
+                "longer on any industry's lists keeps the industry it was last listed under."
+            ),
+            params=IndustryParams,
+            columns=(
+                INSTRUMENT_ID,
+                SYMBOL,
+                _col("sector", STR, A, "Yahoo sector key"),
+                _col("industry", STR, A, "Yahoo industry key"),
+                _col(
+                    "as_of",
+                    DATE,
+                    A,
+                    "Session of the entry in force: the last sweep changing any industry",
+                ),
+            ),
+            rows=_industry_rows,
         ),
         Dataset(
             name="bars",

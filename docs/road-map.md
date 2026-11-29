@@ -31,16 +31,16 @@ whose bearer token `cointoss token` prints; no Identity Provider is configured y
 | `cointoss.series` | `UniverseSeries` and `ExposureSeries` over lythonic value types. Step lookup, whole values per date. ADR-0003. |
 | `cointoss.risk` | `RiskModel` with a revision log, `CovarianceSeries` declared and never recomputed. Exact-date lookup. ADR-0005. |
 | `cointoss.sources.openfigi` | OpenFIGI v3 batch mapping, paced to the rate limit, a 429 optionally sent again (#39). Uncached, deliberately. ADR-0006. |
-| `cointoss.sources.yahoofinance` | `get_info`, `get_prices`, batched `get_prices_batch` (#40), `lookup`, and each industry's top and fastest-growing companies (`industry_listings`, #38). Cached. |
+| `cointoss.sources.yahoofinance` | `get_info`, `get_prices`, batched `get_prices_batch` (#40), `lookup`, and each industry's top and fastest-growing companies (`industry_listings`, #38), and the industries themselves (`industries`, #42). Cached. |
 | `cointoss.sources.coingecko` | Coin list, markets, detail, OHLC, market chart. Cached. |
 | `cointoss.universe` | `UniverseDefinition` with a revision log, Inclusions and Exclusions, pure evaluation of a rank band or a Listing Rule (#38). ADR-0007. |
 | `cointoss.prices` | `Bar`, `CorporateAction`, `Restatement`, source mapping, split-aware restatement detection. ADR-0009. |
 | `cointoss.store` | The only module that touches SQL. Eighteen tables, enforced pragmas, `SchemaVersion` with migrations. Membership by date or Instrument, bars resolved through Price Sources and dated by the session closed (Session Offset). Schema version 3 stores each Universe Definition revision's rule kind (#38). ADR-0008. |
 | `cointoss.portfolio` | `Portfolio` owned by a User, single-leg `Trade` voided rather than deleted, `PortfolioPosition` derived on read with average cost (#32). Stored as `Portfolio` and `Trade`, schema version 2. ADR-0001. |
-| `cointoss.datasets` | Datasets read through `frame` (#27, ADR-0010): `instruments`, `bars`, `returns`, `membership`, `changes`, `runs`, and the owned `trades`, `positions` and `portfolio_value`, each holding only the caller's Portfolios and valued at resolved closes (#34). `load` into pandas for the explorer. |
+| `cointoss.datasets` | Datasets read through `frame` (#27, ADR-0010): `instruments`, `industries` (#42), `bars`, `returns`, `membership`, `changes`, `runs`, and the owned `trades`, `positions` and `portfolio_value`, each holding only the caller's Portfolios and valued at resolved closes (#34). `load` into pandas for the explorer. |
 | `cointoss.ingest` | Pinning a typed ticker: the mandatory FIGI attempt, resolve or mint, retrying an unresolved Instrument. ADR-0004. The daily market sweep (#19): CoinGecko `markets` to Instruments, membership and the day's bars with market cap, written only within the bar window after 00:00 UTC and never over a bar already stored. An Inclusion the listing leaves out is fetched by its CoinGecko id (#33). |
 | `cointoss.backfill` | History backfill (#26): every coin ever a member gets a bar for each date with no stored one, from CoinGecko `market_chart` (90 to 365 days) and, for a coin whose Yahoo pair (a hand-kept ticker, `{SYMBOL}-USD`, or a suffixed ticker Yahoo search lists, #36) agrees with CoinGecko within 3% in median over 30 sessions, from Yahoo `period="max"` before today UTC. An accepted pair is a Yahoo External Reference and Ticker History; nothing stored is overwritten. ADR-0009. Then stock bars, through `cointoss.stock_bars` (#40). |
-| `cointoss.stocks` | The stock sweep (#39): Yahoo's industry lists into `yahoo-industries` membership, once per US session. Tickers pinned by Ticker History at `yahoo`, else through one batched FIGI call minting `stock.us.*`; then every unresolved stock's FIGI attempt retried. A golden FIGI file of 19 tricky tickers replays offline. Then the stocks' bars (`cointoss.stock_bars`). |
+| `cointoss.stocks` | The stock sweep (#39): Yahoo's industry lists into `yahoo-industries` membership, once per US session. Tickers pinned by Ticker History at `yahoo`, else through one batched FIGI call minting `stock.us.*`; then every unresolved stock's FIGI attempt retried. A golden FIGI file of 19 tricky tickers replays offline. Each stock's Yahoo sector and industry into the `yahoo-industry` Exposure Series, appended only on change (#42). Then the stocks' bars (`cointoss.stock_bars`). |
 | `cointoss.stock_bars` | Stock bars (#40): Yahoo `period="max"` for a stock with no bar, else a ten-day window reaching back to its latest bar, writing the sessions not stored; a new split or dividend in the window re-fetches and overwrites the whole history. Current members and standing Inclusions of every universe (#41), and former members with a bar in the last 30 days. Batched `yf.download`, run by the stock sweep and by `backfill`. |
 | `cointoss.config` | Universe Declarations in config, reconciled into stored Universe Definitions (#20). `Settings`: the data directory (`--data-dir`, `COINTOSS_HOME`, `~/.local/share/cointoss`), its `cointoss.db` and optional `cointoss.yaml` with `top_n` and `bar_window_hours` (#21). |
 | `cointoss.app` | The `CointossApp` namespace fragment (#21): a `sweep` node on a daily cron trigger, idempotent within a UTC day and serialised by a lock file, a `backfill` node on its own daily trigger an hour later, taking the lock for each write, a `stock_sweep` node on a weekday trigger after the US close (#39), and read nodes `members`, `changes`, `bars`, `universes_of`, `runs`, `universes` served over woodglue JSON-RPC. Portfolio writes `create_portfolio`, `add_trade`, `void_trade` behind the `portfolio` Role's `call cointoss.portfolio` Grant, owner-only, a traded Instrument held in `portfolio-held` (#33). |
@@ -182,8 +182,13 @@ early, because accumulated history is the one thing that cannot be produced late
       yahoo` pin a Yahoo ticker through FIGI, the CoinGecko sweep leaves a stock Inclusion alone,
       and stock bars cover every standing Inclusion, so the next stock sweep fetches its whole
       history before any sweep records it as a member.
-   5. **`yahoo-industry` Exposure Series (#42).** Sector and industry per Instrument, appended only
-      on change, kept for when screening returns.
+   5. **`yahoo-industry` Exposure Series (#42).** Done. Instruments against Yahoo's industries,
+      each keyed `{sector}/{industry}`, as unscaled scores; the axis is the industries Yahoo had
+      on the first run, and a listing outside it is logged and left out. An Instrument off every
+      list keeps the industries it was last listed under, so boundary churn, which membership
+      records already, appends nothing; an entry is appended only when a stock is listed for
+      the first time or moves. The `industries` Dataset reads the entry in force on a date,
+      filtered by sector or industry, so the explorer filters by industry with no new UI code.
 9. **Returns, stored.** Whatever representation the estimator needs, beyond the derived-on-read
    dataset of step 5.
 10. **The estimator.** Closes ADR-0005's gap so a covariance can be computed rather than only

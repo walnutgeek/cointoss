@@ -1729,6 +1729,34 @@ class Store:
             entries=tuple(DatedMatrix(as_of=r.as_of, matrix=r.matrix) for r in rows),
         )
 
+    def exposure_series_at(self, name: str, when: date | None = None) -> ExposureSeries | None:
+        """An Exposure Series cut to its one entry in force on `when`, its latest if None.
+
+        None when no entry is in force. Reads that one entry's matrix alone, so a Series of
+        many large matrices is not loaded whole to read or extend its latest; appending to
+        the cut Series and saving it writes only the new entry.
+        """
+        cursor = self.conn.cursor()
+        execute_sql(
+            cursor,
+            "SELECT as_of FROM ExposureEntry WHERE series_name = ? AND as_of <= ? "
+            "ORDER BY as_of DESC LIMIT 1",
+            [name, (when or date.max).isoformat()],
+        )
+        found = cursor.fetchone()
+        if found is None:
+            return None
+        (row,) = ExposureEntryRow.select(
+            self.conn, series_name=name, as_of=date.fromisoformat(found[0])
+        )
+        return ExposureSeries(
+            name=name,
+            targets=Universe(row.targets.split(",")) if row.targets else Universe(()),
+            semantics=row.semantics,
+            rows_sum_to_one=row.rows_sum_to_one,
+            entries=(DatedMatrix(as_of=row.as_of, matrix=row.matrix),),
+        )
+
     def save_covariance_series(self, series: CovarianceSeries) -> None:
         """Write a Covariance Series: its Risk Model, the revision log, and the declarations.
 

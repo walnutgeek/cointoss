@@ -65,6 +65,7 @@ def test_bars_load_chart_and_pivot_through_the_api(data_dir: Path):
     assert not at.exception
     assert at.selectbox(key="dataset").options == [
         "instruments",
+        "industries",
         "bars",
         "returns",
         "membership",
@@ -133,3 +134,14 @@ def test_membership_charts_its_row_count(data_dir: Path):
     assert not at.exception and not at.error
     assert len(at.dataframe[0].value) == 3
     assert at.selectbox(key="chart.measure:membership").options == ["(row count)"]
+
+
+def test_industries_filter_by_industry_with_no_new_ui_code(data_dir: Path):
+    at = app(data_dir)
+    at.selectbox(key="dataset").set_value("industries").run()
+    at.date_input(key="industries.date").set_value(day(7))
+    at.text_input(key="industries.industry").input("semiconductors")
+    at.button[0].click().run()
+    assert not at.exception and not at.error
+    table: Any = at.dataframe[0].value
+    assert table["symbol"].tolist() == ["SOL"]

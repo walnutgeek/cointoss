@@ -206,15 +206,32 @@ def industry_companies(industry: str) -> list[IndustryListing]:
     return named
 
 
-def industry_listings() -> list[IndustryListing]:
-    """Every company named by any industry's lists, walking each sector's industries.
+class Industry(BaseModel):
+    """One of Yahoo's industries, under the key of the sector it belongs to."""
+
+    model_config: ClassVar[ConfigDict] = ConfigDict(frozen=True)
+
+    sector: str
+    industry: str
+
+
+def industries() -> list[Industry]:
+    """Every industry of every sector, in Yahoo's order: 145 in 11 sectors."""
+    return [
+        Industry(sector=sector, industry=industry)
+        for sector in SECTORS
+        for industry in sector_industries(sector)
+    ]
+
+
+def industry_listings(walked: list[Industry] | None = None) -> list[IndustryListing]:
+    """Every company named by the lists of the `walked` industries, every industry if None.
 
     About 2,600 US tickers over 145 industries in 11 sectors; each sector and industry query is
     cached on its own, so a walk interrupted part-way resumes from the cache.
     """
     return [
         listing
-        for sector in SECTORS
-        for industry in sector_industries(sector)
-        for listing in industry_companies(industry)
+        for each in (industries() if walked is None else walked)
+        for listing in industry_companies(each.industry)
     ]
