@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import os
 import sys
+import urllib.error
+import urllib.request
 from collections.abc import Iterator
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -24,6 +26,7 @@ from woodglue.apps.ui_process import ui_command
 from woodglue.config import UiEntry, load_config
 
 from cointoss.cli import main as cli_main
+from cointoss.client import Client
 from cointoss.config import HOME_ENV
 from cointoss.notebook import (
     NOTEBOOK_UI,
@@ -35,13 +38,13 @@ from cointoss.notebook import (
 )
 from cointoss.store import Store
 from cointoss.universe import UniverseDefinition, UniverseParameters
-from tests.test_client import instance
+from tests.test_client import CLIENT_ENV, instance
 from tests.test_datasets import day
 
 
 @pytest.fixture
 def home(monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
-    for name in (HOME_ENV, "COINTOSS_URL", "COINTOSS_TOKEN"):
+    for name in CLIENT_ENV:
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr("cointoss.cli.streamlit_installed", lambda: False)
     with TemporaryDirectory() as tmp:
@@ -124,6 +127,13 @@ def test_init_warns_of_a_role_that_may_view_the_notebook(
     out = init(capsys, home, installed=True)
     assert "warning: woodglue.yaml: Role viewer may view uis.notebook" in out
 
+    config["auth"]["enabled"] = False
+    (home / "woodglue.yaml").write_text(yaml.safe_dump(config))
+    out = init(capsys, home, installed=True)
+    assert "auth is disabled, so anyone reaching the server can run code" in out
+    assert "Role viewer" not in out
+    config["auth"]["enabled"] = True
+
     config["uis"][NOTEBOOK_UI]["command"][0] = "/gone/python"
     (home / "woodglue.yaml").write_text(yaml.safe_dump(config))
     out = init(capsys, home, installed=True)
@@ -133,8 +143,32 @@ def test_init_warns_of_a_role_that_may_view_the_notebook(
     )
 
 
+def test_only_a_viewer_with_view_on_the_ui_gets_through_to_jupyterlab(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    for name in CLIENT_ENV:
+        monkeypatch.delenv(name, raising=False)
+    with instance({NOTEBOOK_UI: ui_entry()}) as served:
+        admin = Client(data_dir=served.home).endpoint
+        url = f"{admin.url}/ui/{NOTEBOOK_UI}/lab"
+
+        def status(token: str) -> int:
+            request = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
+            try:
+                with urllib.request.urlopen(request) as response:
+                    return response.status
+            except urllib.error.HTTPError as exc:
+                return exc.code
+
+        assert admin.token is not None
+        # Let through to a JupyterLab this test never started.
+        assert status(admin.token) == 503
+        # Bob's `portfolio` Role reads and writes the namespace, but holds no `view ui:notebook`.
+        assert status(served.bob_token) == 403
+
+
 def test_the_starter_notebook_runs_top_to_bottom(monkeypatch: pytest.MonkeyPatch):
-    for name in ("COINTOSS_URL", "COINTOSS_TOKEN"):
+    for name in CLIENT_ENV:
         monkeypatch.delenv(name, raising=False)
     with instance() as served:
         with Store(served.home / "cointoss.db") as store:

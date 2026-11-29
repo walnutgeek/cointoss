@@ -569,12 +569,11 @@ def _report_notebook(config: WoodglueConfig, *, installed: bool) -> None:
             f"code in uis.{NOTEBOOK_UI}",
             file=sys.stderr,
         )
-    viewers = [
+    elif viewers := [
         role
         for role, grants in config.auth.resolved_roles().items()
         if role != ADMIN_ROLE and allows(grants, Action.view, f"ui:{NOTEBOOK_UI}")
-    ]
-    if config.auth.enabled and viewers:
+    ]:
         print(
             f"warning: {WOODGLUE_CONFIG}: Role {', '.join(viewers)} may view uis.{NOTEBOOK_UI}, "
             "which runs code as the service user; keep it to admin",

@@ -14,7 +14,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import NamedTuple, cast
+from typing import Any, NamedTuple, cast
 
 import pandas as pd
 import pytest
@@ -35,12 +35,19 @@ class Instance(NamedTuple):
     bob_token: str
 
 
+CLIENT_ENV = (HOME_ENV, "COINTOSS_URL", "COINTOSS_TOKEN")
+"""What `cointoss.client` reads from the environment, cleared so a test sees only its own."""
+
+
 @contextmanager
-def instance() -> Iterator[Instance]:
-    """An initialized instance, seeded with Alice's (the admin's) and Bob's Portfolios, served."""
+def instance(uis: dict[str, Any] | None = None) -> Iterator[Instance]:
+    """An initialized instance, seeded with Alice's (the admin's) and Bob's Portfolios, served.
+
+    `uis` are added to its `woodglue.yaml`, as `tests.test_cli_portfolio.serving` adds them.
+    """
     with TemporaryDirectory() as tmp:
         home = Path(tmp) / "instance"
-        with serving(home) as auth:
+        with serving(home, uis) as auth:
             bob = auth.create_service_user("bob").id
             auth.assign_role(bob, PORTFOLIO_ROLE)
             seed(home / "cointoss.db", alice=ADMIN_USER_ID, bob=bob)
@@ -51,7 +58,7 @@ def instance() -> Iterator[Instance]:
 
 @pytest.fixture
 def served(monkeypatch: pytest.MonkeyPatch) -> Iterator[Instance]:
-    for name in (HOME_ENV, "COINTOSS_URL", "COINTOSS_TOKEN"):
+    for name in CLIENT_ENV:
         monkeypatch.delenv(name, raising=False)
     with instance() as served:
         yield served

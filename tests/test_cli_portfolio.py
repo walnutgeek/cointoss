@@ -14,6 +14,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Any
 
 import pytest
 import yaml
@@ -43,10 +44,20 @@ def home(monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
 
 
 @contextmanager
-def serving(home: Path) -> Iterator[AuthStore]:
-    """`cointoss init` an instance on a free port and serve it from a thread until the block ends."""
+def serving(home: Path, uis: dict[str, Any] | None = None) -> Iterator[AuthStore]:
+    """`cointoss init` an instance on a free port and serve it from a thread until the block ends.
+
+    `uis` are added to its `woodglue.yaml`; their processes are not started, so woodglue
+    answers 503 for one to a viewer it lets through.
+    """
     sock, port = bind_unused_port()
     assert main(["init", "--data-dir", str(home), "--port", str(port)]) == 0
+    if uis:
+        woodglue_yaml = home / "woodglue.yaml"
+        config = yaml.safe_load(woodglue_yaml.read_text())
+        woodglue_yaml.write_text(
+            yaml.safe_dump({**config, "uis": {**config.get("uis", {}), **uis}})
+        )
     config = load_config(home)
     auth = AuthStore(home / "auth.db", config.auth.resolved_roles())
     namespaces = load_namespaces(config.namespaces, home)
