@@ -218,7 +218,9 @@ class IndustryParams(_Params):
         default=None, description="Yahoo sector key to narrow to, such as technology"
     )
     industry: str | None = Field(
-        default=None, description="Yahoo industry key to narrow to, such as semiconductors"
+        default=None,
+        description="Yahoo industry key to narrow to, such as semiconductors; an unknown one "
+        "matches nothing",
     )
 
     @model_validator(mode="after")
@@ -349,27 +351,19 @@ def _industry_rows(store: Store, params: IndustryParams) -> list[tuple[Any, ...]
     if series is None:
         return []
     (entry,) = series.entries
-    instruments = {i.id: i for i in store.load_instruments()}
-    rows: list[tuple[Any, ...]] = []
-    for subject in entry.matrix.subjects:
-        instrument = instruments.get(InstrumentId(subject))
-        # A subject's own row is kept when the subject is not stored, rather than dropped.
-        while instrument is not None and instrument.superseded_by is not None:
-            instrument = instruments.get(instrument.superseded_by)
+    survivors = store.fold_survivors(InstrumentId(s) for s in entry.matrix.subjects)
+    symbols = _symbols(store, survivors.values())
+    # A set: an Instrument and one superseded by it can both be subjects.
+    found: set[tuple[str, str, str]] = set()
+    for subject, survivor in survivors.items():
         for target in entry.matrix.exposures_of(subject):
             sector, industry = target.split("/", 1)
-            if params.sector not in (None, sector) or params.industry not in (None, industry):
-                continue
-            rows.append(
-                (
-                    subject if instrument is None else str(instrument.id),
-                    None if instrument is None else instrument.symbol,
-                    sector,
-                    industry,
-                    entry.as_of,
-                )
-            )
-    return sorted(rows, key=lambda r: (r[2], r[3], r[0]))
+            if params.sector in (None, sector) and params.industry in (None, industry):
+                found.add((sector, industry, survivor))
+    return [
+        (instrument_id, symbols[InstrumentId(instrument_id)], sector, industry, entry.as_of)
+        for sector, industry, instrument_id in sorted(found)
+    ]
 
 
 def _bar_rows(store: Store, params: PriceParams) -> list[tuple[Any, ...]]:
@@ -489,7 +483,7 @@ def _symbols(store: Store, instruments: Iterable[InstrumentId]) -> dict[Instrume
     symbols: dict[InstrumentId, str] = {}
     for i in set(instruments):
         instrument = store.load_instrument(i)
-        assert instrument is not None, "a Trade's Instrument is held by foreign key"
+        assert instrument is not None, "a Trade's or a survivor's Instrument is stored"
         symbols[i] = instrument.symbol
     return symbols
 

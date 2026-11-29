@@ -1194,6 +1194,30 @@ class Store:
         """Each distinct id mapped to its survivor, chasing each chain once."""
         return {i: self._survivor_id(i) for i in set(instrument_ids)}
 
+    def fold_survivors(
+        self, instrument_ids: Iterable[InstrumentId]
+    ) -> dict[InstrumentId, InstrumentId]:
+        """Each distinct id mapped to its survivor, for a bulk read (ADR-0010 amendment).
+
+        An id not stored, or whose Supersession chain cycles or ends at an Instrument not
+        stored, is left out, with one warning naming every one left out.
+        """
+        broken = self._broken_chains()
+        folded: dict[InstrumentId, InstrumentId] = {}
+        skipped: set[InstrumentId] = set()
+        for i in set(instrument_ids):
+            if i in broken or self._instrument_row(i) is None:
+                skipped.add(i)
+            else:
+                folded[i] = self._survivor_id(i)
+        if skipped:
+            log.warning(
+                "skipping %s: not stored, or Supersession chain cycles or ends at an Instrument "
+                "not stored",
+                ", ".join(sorted(skipped)),
+            )
+        return folded
+
     def _family(self, survivor: InstrumentId) -> dict[int, tuple[InstrumentId, int]]:
         """The stored Instruments that fold into `survivor`, by row id, with their mint order."""
         cursor = self.conn.cursor()

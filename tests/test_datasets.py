@@ -537,6 +537,27 @@ def test_bulk_reads_skip_a_broken_chain_with_one_warning(
     assert len(skip_warnings(caplog)) == 1
 
 
+def test_industries_fold_supersession_and_skip_a_broken_chain(
+    data_dir: Path, ns: Namespace, caplog: pytest.LogCaptureFixture
+):
+    with Store(data_dir / "cointoss.db") as store:
+        aaa, _, ggg = broken_chains(store)
+        (wbtc,) = coins(store, "WBTC")
+        supersede(store, wbtc, BTC)
+        series = store.exposure_series_at(YAHOO_INDUSTRY)
+        assert series is not None
+        builder = ExposureMatrixBuilder(targets=series.targets)
+        for subject, target in ((BTC, SOFTWARE), (wbtc, SOFTWARE), (aaa, OIL), (ggg, OIL)):
+            builder.set_exposure(str(subject), target, 1.0)
+        store.save_exposure_series(series.append(day(5), builder.build()))
+
+    caplog.clear()
+    rows = frame(ns, "industries")
+    assert pick(rows, "instrument_id", "industry") == [(BTC, "software-infrastructure")]
+    (warning,) = skip_warnings(caplog)
+    assert aaa in warning and ggg in warning
+
+
 def test_a_named_broken_chain_is_skipped_too_but_single_reads_still_raise(
     data_dir: Path, ns: Namespace, caplog: pytest.LogCaptureFixture
 ):
