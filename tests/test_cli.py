@@ -338,12 +338,18 @@ def test_sweep_stocks_reports_the_session_and_status_shows_it(
     assert code == 0, out
     assert "stock sweep 2026-11-27: already swept" in out
 
-    with patch("cointoss.cli.utc_today", return_value=friday.date() + timedelta(days=3)):
-        code, out = run(capsys, "status", "--data-dir", str(home))
-    assert code == 0, out
-    line = next(ln for ln in out.splitlines() if ln.startswith("yahoo-industries"))
+    def stock_status(now: datetime) -> str:
+        with patch("cointoss.cli.utcnow", return_value=now):
+            code, out = run(capsys, "status", "--data-dir", str(home))
+        assert code == 0, out
+        return next(ln for ln in out.splitlines() if ln.startswith("yahoo-industries"))
+
+    # Monday before the close, Friday is still the latest session.
+    line = stock_status(friday + timedelta(days=3, hours=-8))
     assert "last run 2026-11-27" in line and "47 members" in line
     assert "BEHIND" not in line
+    line = stock_status(friday + timedelta(days=3))
+    assert "BEHIND, last session 2026-11-30" in line
 
 
 def test_status_without_a_database_says_to_run_init(home: Path, capsys: pytest.CaptureFixture[str]):

@@ -116,6 +116,7 @@ from cointoss.app import (
     fragment_schedule,
     one_line,
     utc_today,
+    utcnow,
 )
 from cointoss.backfill import DEFAULT_DAYS as BACKFILL_DAYS
 from cointoss.backfill import MIN_DAYS as BACKFILL_MIN_DAYS
@@ -131,7 +132,7 @@ from cointoss.instrument import Source
 from cointoss.portfolio import PORTFOLIO_HELD, PortfolioKind, TradeKind
 from cointoss.prices import as_utc
 from cointoss.sources.coingecko import MARKET_CHART_MAX_DAYS
-from cointoss.stocks import YAHOO_INDUSTRIES
+from cointoss.stocks import YAHOO_INDUSTRIES, session_date
 from cointoss.store import Store, UnknownUniverse
 from cointoss.universe import UniverseError
 
@@ -665,14 +666,28 @@ def cmd_status(data_dir: Path) -> None:
         if store.load_universe(PORTFOLIO_HELD) is not None:
             print(_universe_status(store, PORTFOLIO_HELD, today))
         if store.load_universe(YAHOO_INDUSTRIES) is not None:
-            print(_universe_status(store, YAHOO_INDUSTRIES, today, source=Source.YAHOO))
+            session = session_date(utcnow())
+            print(
+                _universe_status(
+                    store, YAHOO_INDUSTRIES, session, source=Source.YAHOO, due_is="last session"
+                )
+            )
         latest = store.latest_bar_date()
     print(f"last bar {latest}" if latest else "last bar: none yet")
 
 
 def _universe_status(
-    store: Store, name: str, today: dt.date, *, source: Source = Source.COINGECKO
+    store: Store,
+    name: str,
+    due: dt.date,
+    *,
+    source: Source = Source.COINGECKO,
+    due_is: str = "today is",
 ) -> str:
+    """One universe's latest run, `BEHIND` when it is older than `due`, the date it should hold.
+
+    `due` is today (UTC) for a crypto universe and the latest US session closed for a stock one.
+    """
     try:
         runs = store.load_evaluation_runs(name)
     except UnknownUniverse:
@@ -684,10 +699,7 @@ def _universe_status(
     # session before (Session Offset), so a resolved read of that date finds none yet.
     bar_by_member = store.member_bars(name, run.source_asof, source=source)
     priced = sum(bar is not None for bar in bar_by_member.values())
-    # A stock universe is evaluated for the latest US session, which trails today by a day or
-    # more over a weekend, so its age is not reported as falling behind.
-    late = source is Source.COINGECKO and run.source_asof < today
-    behind = f"; BEHIND, today is {today}" if late else ""
+    behind = "" if run.source_asof >= due else f"; BEHIND, {due_is} {due}"
     return (
         f"{name}: last run {run.source_asof} at {as_utc(run.run_at).isoformat()} {run.outcome}, "
         f"+{run.n_admitted} -{run.n_dropped}; {len(bar_by_member)} members, "

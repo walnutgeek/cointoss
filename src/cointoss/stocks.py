@@ -205,7 +205,7 @@ async def sweep_stocks(
         session=session,
         already_swept=False,
         listed=len(tickers),
-        held=counts[_HELD],
+        held=len(held),
         resolved=counts[FigiResolution.RESOLVED],
         unresolved=counts[FigiResolution.NOT_FOUND] + counts[FigiResolution.NOT_ATTEMPTED],
         skipped=skipped,
@@ -226,9 +226,6 @@ async def sweep_stocks(
         len(report.anchored),
     )
     return report
-
-
-_HELD = "held"
 
 
 def _swept(store: Store, session: date) -> bool:
@@ -263,21 +260,20 @@ def _pin(
     attempts: dict[str, FigiAttempt],
     session: date,
     skipped: dict[str, str],
-) -> tuple[dict[str, InstrumentId], Counter[str]]:
-    """Each ticker's Instrument by its normalised symbol, and how many were pinned each way.
+) -> tuple[dict[str, InstrumentId], Counter[FigiResolution]]:
+    """Each ticker's Instrument by its normalised symbol, and the FIGI outcomes of those pinned.
 
     A ticker no single Instrument is named for goes to `skipped`. One registry serves every
     pin, so the store is not reloaded per ticker.
     """
     registry = store.load_registry()
     pinned: dict[str, InstrumentId] = {}
-    counts: Counter[str] = Counter()
+    counts: Counter[FigiResolution] = Counter()
     for ticker in tickers:
         if ticker in skipped:
             continue
         if ticker in held:
             pinned[normalize_symbol(ticker)] = held[ticker]
-            counts[_HELD] += 1
             continue
         attempt = attempts[ticker]
         instrument_id = pin_with_attempt(
@@ -290,7 +286,8 @@ def _pin(
             continue
         pinned[normalize_symbol(ticker)] = instrument_id
         assert not isinstance(attempt, IdentityResult)  # a flagged attempt pins nothing
-        counts[attempt[0]] += 1
+        resolution, _ = attempt
+        counts[resolution] += 1
     return pinned, counts
 
 
