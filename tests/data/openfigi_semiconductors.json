@@ -1,0 +1,732 @@
+{
+ "recorded_at": "2026-11-29T06:39:22+00:00",
+ "source": "https://api.openfigi.com/v3/mapping, anonymous; one job per ticker of yahoo_industry_semiconductors.json",
+ "results": {
+  "NVDA": {
+   "data": [
+    {
+     "figi": "BBG000BBJQV0",
+     "name": "NVIDIA CORP",
+     "ticker": "NVDA",
+     "exchCode": "US",
+     "compositeFIGI": "BBG000BBJQV0",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG001S5TZJ6",
+     "securityType2": "Common Stock",
+     "securityDescription": "NVDA"
+    }
+   ]
+  },
+  "AVGO": {
+   "data": [
+    {
+     "figi": "BBG00KHY5S69",
+     "name": "BROADCOM INC",
+     "ticker": "AVGO",
+     "exchCode": "US",
+     "compositeFIGI": "BBG00KHY5S69",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG00KHY5SY8",
+     "securityType2": "Common Stock",
+     "securityDescription": "AVGO"
+    }
+   ]
+  },
+  "SKHY": {
+   "data": [
+    {
+     "figi": "BBG0238L5JS9",
+     "name": "SK HYNIX INC-ADR",
+     "ticker": "SKHY",
+     "exchCode": "US",
+     "compositeFIGI": "BBG0238L5JS9",
+     "securityType": "ADR",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG0238L5M11",
+     "securityType2": "Depositary Receipt",
+     "securityDescription": "SKHY"
+    }
+   ]
+  },
+  "MU": {
+   "data": [
+    {
+     "figi": "BBG000C5Z1S3",
+     "name": "MICRON TECHNOLOGY INC",
+     "ticker": "MU",
+     "exchCode": "US",
+     "compositeFIGI": "BBG000C5Z1S3",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG001S6P675",
+     "securityType2": "Common Stock",
+     "securityDescription": "MU"
+    }
+   ]
+  },
+  "AMD": {
+   "data": [
+    {
+     "figi": "BBG000BBQCY0",
+     "name": "ADVANCED MICRO DEVICES",
+     "ticker": "AMD",
+     "exchCode": "US",
+     "compositeFIGI": "BBG000BBQCY0",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG001S5NN36",
+     "securityType2": "Common Stock",
+     "securityDescription": "AMD"
+    }
+   ]
+  },
+  "INTC": {
+   "data": [
+    {
+     "figi": "BBG000C0G1D1",
+     "name": "INTEL CORP",
+     "ticker": "INTC",
+     "exchCode": "US",
+     "compositeFIGI": "BBG000C0G1D1",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG001S5SF65",
+     "securityType2": "Common Stock",
+     "securityDescription": "INTC"
+    }
+   ]
+  },
+  "TXN": {
+   "data": [
+    {
+     "figi": "BBG000BVV7G1",
+     "name": "TEXAS INSTRUMENTS INC",
+     "ticker": "TXN",
+     "exchCode": "US",
+     "compositeFIGI": "BBG000BVV7G1",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG001S5WYZ7",
+     "securityType2": "Common Stock",
+     "securityDescription": "TXN"
+    }
+   ]
+  },
+  "QCOM": {
+   "data": [
+    {
+     "figi": "BBG000CGC1X8",
+     "name": "QUALCOMM INC",
+     "ticker": "QCOM",
+     "exchCode": "US",
+     "compositeFIGI": "BBG000CGC1X8",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG001S6VS70",
+     "securityType2": "Common Stock",
+     "securityDescription": "QCOM"
+    }
+   ]
+  },
+  "ADI": {
+   "data": [
+    {
+     "figi": "BBG000BB6G37",
+     "name": "ANALOG DEVICES INC",
+     "ticker": "ADI",
+     "exchCode": "US",
+     "compositeFIGI": "BBG000BB6G37",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG001S5ND38",
+     "securityType2": "Common Stock",
+     "securityDescription": "ADI"
+    }
+   ]
+  },
+  "MRVL": {
+   "data": [
+    {
+     "figi": "BBG00ZXBJ153",
+     "name": "MARVELL TECHNOLOGY INC",
+     "ticker": "MRVL",
+     "exchCode": "US",
+     "compositeFIGI": "BBG00ZXBJ153",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG00ZXBJ162",
+     "securityType2": "Common Stock",
+     "securityDescription": "MRVL"
+    }
+   ]
+  },
+  "NXPI": {
+   "data": [
+    {
+     "figi": "BBG000BND699",
+     "name": "NXP SEMICONDUCTORS NV",
+     "ticker": "NXPI",
+     "exchCode": "US",
+     "compositeFIGI": "BBG000BND699",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG001SF62F6",
+     "securityType2": "Common Stock",
+     "securityDescription": "NXPI"
+    }
+   ]
+  },
+  "MPWR": {
+   "data": [
+    {
+     "figi": "BBG000C30L48",
+     "name": "MONOLITHIC POWER SYSTEMS INC",
+     "ticker": "MPWR",
+     "exchCode": "US",
+     "compositeFIGI": "BBG000C30L48",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG001SDRGP6",
+     "securityType2": "Common Stock",
+     "securityDescription": "MPWR"
+    }
+   ]
+  },
+  "ALAB": {
+   "data": [
+    {
+     "figi": "BBG00TDKHW99",
+     "name": "ASTERA LABS INC",
+     "ticker": "ALAB",
+     "exchCode": "US",
+     "compositeFIGI": "BBG00TDKHW99",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG00TDKHWK6",
+     "securityType2": "Common Stock",
+     "securityDescription": "ALAB"
+    }
+   ]
+  },
+  "MCHP": {
+   "data": [
+    {
+     "figi": "BBG000BHCP19",
+     "name": "MICROCHIP TECHNOLOGY INC",
+     "ticker": "MCHP",
+     "exchCode": "US",
+     "compositeFIGI": "BBG000BHCP19",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG001S787B5",
+     "securityType2": "Common Stock",
+     "securityDescription": "MCHP"
+    }
+   ]
+  },
+  "ON": {
+   "data": [
+    {
+     "figi": "BBG000DV7MX4",
+     "name": "ON SEMICONDUCTOR",
+     "ticker": "ON",
+     "exchCode": "US",
+     "compositeFIGI": "BBG000DV7MX4",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG001SF7RS6",
+     "securityType2": "Common Stock",
+     "securityDescription": "ON"
+    }
+   ]
+  },
+  "CBRS": {
+   "data": [
+    {
+     "figi": "BBG00FNFPQH4",
+     "name": "CEREBRAS SYSTEMS INC - A",
+     "ticker": "CBRS",
+     "exchCode": "US",
+     "compositeFIGI": "BBG00FNFPQH4",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG00FNFPQJ2",
+     "securityType2": "Common Stock",
+     "securityDescription": "CBRS"
+    }
+   ]
+  },
+  "CRDO": {
+   "data": [
+    {
+     "figi": "BBG00T68J2G0",
+     "name": "CREDO TECHNOLOGY GROUP HOLDI",
+     "ticker": "CRDO",
+     "exchCode": "US",
+     "compositeFIGI": "BBG00T68J2G0",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG00T68J2H9",
+     "securityType2": "Common Stock",
+     "securityDescription": "CRDO"
+    }
+   ]
+  },
+  "GFS": {
+   "data": [
+    {
+     "figi": "BBG000C2L5G9",
+     "name": "GLOBALFOUNDRIES INC",
+     "ticker": "GFS",
+     "exchCode": "US",
+     "compositeFIGI": "BBG000C2L5G9",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG001SV0YS3",
+     "securityType2": "Common Stock",
+     "securityDescription": "GFS"
+    }
+   ]
+  },
+  "SWKS": {
+   "data": [
+    {
+     "figi": "BBG000KLB4Q1",
+     "name": "SKYWORKS SOLUTIONS INC",
+     "ticker": "SWKS",
+     "exchCode": "US",
+     "compositeFIGI": "BBG000KLB4Q1",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG001SCYWS2",
+     "securityType2": "Common Stock",
+     "securityDescription": "SWKS"
+    }
+   ]
+  },
+  "MTSI": {
+   "data": [
+    {
+     "figi": "BBG000LJQ3H1",
+     "name": "MACOM TECHNOLOGY SOLUTIONS H",
+     "ticker": "MTSI",
+     "exchCode": "US",
+     "compositeFIGI": "BBG000LJQ3H1",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG001T4BB37",
+     "securityType2": "Common Stock",
+     "securityDescription": "MTSI"
+    }
+   ]
+  },
+  "LSCC": {
+   "data": [
+    {
+     "figi": "BBG000C2D1C1",
+     "name": "LATTICE SEMICONDUCTOR CORP",
+     "ticker": "LSCC",
+     "exchCode": "US",
+     "compositeFIGI": "BBG000C2D1C1",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG001S6C0G2",
+     "securityType2": "Common Stock",
+     "securityDescription": "LSCC"
+    }
+   ]
+  },
+  "SITM": {
+   "data": [
+    {
+     "figi": "BBG00QNSY1H7",
+     "name": "SITIME CORP",
+     "ticker": "SITM",
+     "exchCode": "US",
+     "compositeFIGI": "BBG00QNSY1H7",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG00QNSY276",
+     "securityType2": "Common Stock",
+     "securityDescription": "SITM"
+    }
+   ]
+  },
+  "QRVO": {
+   "warning": "No identifier found."
+  },
+  "SMTC": {
+   "data": [
+    {
+     "figi": "BBG000DBKR53",
+     "name": "SEMTECH CORP",
+     "ticker": "SMTC",
+     "exchCode": "US",
+     "compositeFIGI": "BBG000DBKR53",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG001S7TWW4",
+     "securityType2": "Common Stock",
+     "securityDescription": "SMTC"
+    }
+   ]
+  },
+  "RMBS": {
+   "data": [
+    {
+     "figi": "BBG000BR32C6",
+     "name": "RAMBUS INC",
+     "ticker": "RMBS",
+     "exchCode": "US",
+     "compositeFIGI": "BBG000BR32C6",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG001S7RF80",
+     "securityType2": "Common Stock",
+     "securityDescription": "RMBS"
+    }
+   ]
+  },
+  "SLAB": {
+   "data": [
+    {
+     "figi": "BBG000BB99S3",
+     "name": "SILICON LABORATORIES INC",
+     "ticker": "SLAB",
+     "exchCode": "US",
+     "compositeFIGI": "BBG000BB99S3",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG001S5W492",
+     "securityType2": "Common Stock",
+     "securityDescription": "SLAB"
+    }
+   ]
+  },
+  "CRUS": {
+   "data": [
+    {
+     "figi": "BBG000C1DHF5",
+     "name": "CIRRUS LOGIC INC",
+     "ticker": "CRUS",
+     "exchCode": "US",
+     "compositeFIGI": "BBG000C1DHF5",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG001S67J86",
+     "securityType2": "Common Stock",
+     "securityDescription": "CRUS"
+    }
+   ]
+  },
+  "ALGM": {
+   "data": [
+    {
+     "figi": "BBG00H5S8391",
+     "name": "ALLEGRO MICROSYSTEMS INC",
+     "ticker": "ALGM",
+     "exchCode": "US",
+     "compositeFIGI": "BBG00H5S8391",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG00H5S83B8",
+     "securityType2": "Common Stock",
+     "securityDescription": "ALGM"
+    }
+   ]
+  },
+  "PI": {
+   "data": [
+    {
+     "figi": "BBG000GRK2Z7",
+     "name": "IMPINJ INC",
+     "ticker": "PI",
+     "exchCode": "US",
+     "compositeFIGI": "BBG000GRK2Z7",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG001T313Q3",
+     "securityType2": "Common Stock",
+     "securityDescription": "PI"
+    }
+   ]
+  },
+  "SYNA": {
+   "data": [
+    {
+     "figi": "BBG000BQV1S2",
+     "name": "SYNAPTICS INC",
+     "ticker": "SYNA",
+     "exchCode": "US",
+     "compositeFIGI": "BBG000BQV1S2",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG001SCDXM9",
+     "securityType2": "Common Stock",
+     "securityDescription": "SYNA"
+    }
+   ]
+  },
+  "MXL": {
+   "data": [
+    {
+     "figi": "BBG000BB6R33",
+     "name": "MAXLINEAR INC",
+     "ticker": "MXL",
+     "exchCode": "US",
+     "compositeFIGI": "BBG000BB6R33",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG001S6MZV7",
+     "securityType2": "Common Stock",
+     "securityDescription": "MXL"
+    }
+   ]
+  },
+  "DIOD": {
+   "data": [
+    {
+     "figi": "BBG000G25P51",
+     "name": "DIODES INC",
+     "ticker": "DIOD",
+     "exchCode": "US",
+     "compositeFIGI": "BBG000G25P51",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG001SCJ937",
+     "securityType2": "Common Stock",
+     "securityDescription": "DIOD"
+    }
+   ]
+  },
+  "POWI": {
+   "data": [
+    {
+     "figi": "BBG000BTT3D1",
+     "name": "POWER INTEGRATIONS INC",
+     "ticker": "POWI",
+     "exchCode": "US",
+     "compositeFIGI": "BBG000BTT3D1",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG001S73RW3",
+     "securityType2": "Common Stock",
+     "securityDescription": "POWI"
+    }
+   ]
+  },
+  "LASR": {
+   "data": [
+    {
+     "figi": "BBG0020BCPX5",
+     "name": "NLIGHT INC",
+     "ticker": "LASR",
+     "exchCode": "US",
+     "compositeFIGI": "BBG0020BCPX5",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG0020BCPY4",
+     "securityType2": "Common Stock",
+     "securityDescription": "LASR"
+    }
+   ]
+  },
+  "NVTS": {
+   "data": [
+    {
+     "figi": "BBG00YQ6KTL4",
+     "name": "NAVITAS SEMICONDUCTOR CORP",
+     "ticker": "NVTS",
+     "exchCode": "US",
+     "compositeFIGI": "BBG00YQ6KTL4",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG00YQ6KTM3",
+     "securityType2": "Common Stock",
+     "securityDescription": "NVTS"
+    }
+   ]
+  },
+  "SKYT": {
+   "warning": "No identifier found."
+  },
+  "WOLF": {
+   "data": [
+    {
+     "figi": "BBG01XLDHDP0",
+     "name": "WOLFSPEED INC",
+     "ticker": "WOLF",
+     "exchCode": "US",
+     "compositeFIGI": "BBG01XLDHDP0",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG01XLDHDR8",
+     "securityType2": "Common Stock",
+     "securityDescription": "WOLF"
+    }
+   ]
+  },
+  "AMBQ": {
+   "data": [
+    {
+     "figi": "BBG0026ZDH90",
+     "name": "AMBIQ MICRO INC",
+     "ticker": "AMBQ",
+     "exchCode": "US",
+     "compositeFIGI": "BBG0026ZDH90",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG0026ZDHB7",
+     "securityType2": "Common Stock",
+     "securityDescription": "AMBQ"
+    }
+   ]
+  },
+  "AIP": {
+   "data": [
+    {
+     "figi": "BBG000QMLTK3",
+     "name": "ARTERIS INC",
+     "ticker": "AIP",
+     "exchCode": "US",
+     "compositeFIGI": "BBG000QMLTK3",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG001T7VHG1",
+     "securityType2": "Common Stock",
+     "securityDescription": "AIP"
+    }
+   ]
+  },
+  "AOSL": {
+   "data": [
+    {
+     "figi": "BBG000QLW222",
+     "name": "ALPHA & OMEGA SEMICONDUCTOR",
+     "ticker": "AOSL",
+     "exchCode": "US",
+     "compositeFIGI": "BBG000QLW222",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG001T7V023",
+     "securityType2": "Common Stock",
+     "securityDescription": "AOSL"
+    }
+   ]
+  },
+  "CEVA": {
+   "data": [
+    {
+     "figi": "BBG000BN3P07",
+     "name": "CEVA INC",
+     "ticker": "CEVA",
+     "exchCode": "US",
+     "compositeFIGI": "BBG000BN3P07",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG001S9R702",
+     "securityType2": "Common Stock",
+     "securityDescription": "CEVA"
+    }
+   ]
+  },
+  "NVEC": {
+   "data": [
+    {
+     "figi": "BBG000N22GR2",
+     "name": "NVE CORP",
+     "ticker": "NVEC",
+     "exchCode": "US",
+     "compositeFIGI": "BBG000N22GR2",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG001SGKV64",
+     "securityType2": "Common Stock",
+     "securityDescription": "NVEC"
+    }
+   ]
+  },
+  "MRAM": {
+   "data": [
+    {
+     "figi": "BBG000N7MXY4",
+     "name": "EVERSPIN TECHNOLOGIES INC",
+     "ticker": "MRAM",
+     "exchCode": "US",
+     "compositeFIGI": "BBG000N7MXY4",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG001T53643",
+     "securityType2": "Common Stock",
+     "securityDescription": "MRAM"
+    }
+   ]
+  },
+  "QUIK": {
+   "data": [
+    {
+     "figi": "BBG000BFGMQ9",
+     "name": "QUICKLOGIC CORP",
+     "ticker": "QUIK",
+     "exchCode": "US",
+     "compositeFIGI": "BBG000BFGMQ9",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG001S711V3",
+     "securityType2": "Common Stock",
+     "securityDescription": "QUIK"
+    }
+   ]
+  },
+  "GUER": {
+   "data": [
+    {
+     "figi": "BBG011YP8X02",
+     "name": "GUERRILLA RF INC",
+     "ticker": "GUER",
+     "exchCode": "US",
+     "compositeFIGI": "BBG011YP8X02",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG011YP8X11",
+     "securityType2": "Common Stock",
+     "securityDescription": "GUER"
+    }
+   ]
+  },
+  "ALMU": {
+   "data": [
+    {
+     "figi": "BBG013BHY3G1",
+     "name": "AELUMA INC",
+     "ticker": "ALMU",
+     "exchCode": "US",
+     "compositeFIGI": "BBG013BHY3G1",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG013BHY3H0",
+     "securityType2": "Common Stock",
+     "securityDescription": "ALMU"
+    }
+   ]
+  },
+  "PXLW": {
+   "data": [
+    {
+     "figi": "BBG000BQSKV0",
+     "name": "PIXELWORKS INC",
+     "ticker": "PXLW",
+     "exchCode": "US",
+     "compositeFIGI": "BBG000BQSKV0",
+     "securityType": "Common Stock",
+     "marketSector": "Equity",
+     "shareClassFIGI": "BBG001SDZ161",
+     "securityType2": "Common Stock",
+     "securityDescription": "PXLW"
+    }
+   ]
+  }
+ }
+}

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -15,6 +16,8 @@ from cointoss.instrument import FigiResolution, ReferenceKind
 from cointoss.sources.openfigi import (
     ANONYMOUS_BATCH,
     API_KEY_ENV,
+    RATE_LIMIT_RETRIES,
+    RATE_LIMIT_WINDOW,
     MappingJob,
     OpenFigiClient,
 )
@@ -29,6 +32,18 @@ GOOG_RECORD = {
     "securityType": "Common Stock",
     "marketSector": "Equity",
 }
+
+
+@pytest.fixture(autouse=True)
+def waits() -> Iterator[list[float]]:
+    """The client's pauses, recorded rather than slept."""
+    slept: list[float] = []
+
+    async def sleep(seconds: float) -> None:
+        slept.append(seconds)
+
+    with patch("cointoss.sources.openfigi.asyncio.sleep", side_effect=sleep):
+        yield slept
 
 
 def _mock_client(bodies: list[Any]) -> MagicMock:
@@ -84,7 +99,10 @@ async def test_parses_records_into_identity_references(monkeypatch: pytest.Monke
 
 
 async def test_failures_degrade_to_not_attempted(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Rate limits and transport errors must not raise; ingestion continues unresolved."""
+    """Rate limits and transport errors must not raise; ingestion continues unresolved.
+
+    By default a rate-limited request is not sent again, so nobody waits on it.
+    """
     monkeypatch.delenv(API_KEY_ENV, raising=False)
     jobs = [MappingJob(idType="TICKER", idValue=f"T{i}") for i in range(3)]
     failing = MagicMock()
@@ -136,3 +154,54 @@ async def test_map_tickers_rejects_duplicates_and_keeps_order(
 
     with pytest.raises(ValueError, match="duplicate keys in universe"):
         await OpenFigiClient().map_tickers(["GOOG", "GOOG"])
+
+
+def _rate_limited(retry_after: str | None) -> HTTPClientError:
+    response = MagicMock()
+    response.headers = {} if retry_after is None else {"retry-after": retry_after}
+    return HTTPClientError(429, "Too Many Requests", response)
+
+
+async def test_requests_are_paced_to_the_rate_limit(
+    monkeypatch: pytest.MonkeyPatch, waits: list[float]
+) -> None:
+    """25 requests a minute anonymously: a second batch waits out the rest of 2.4 seconds."""
+    monkeypatch.delenv(API_KEY_ENV, raising=False)
+    jobs = [MappingJob(idType="TICKER", idValue=f"T{i}") for i in range(25)]
+    client = _mock_client([[{"data": [GOOG_RECORD]}] * 10] * 2 + [[{"data": [GOOG_RECORD]}] * 5])
+    with patch("cointoss.sources.openfigi.AsyncHTTPClient", return_value=client):
+        figi = OpenFigiClient()
+        await figi.map_identifiers(jobs)
+    assert figi.interval == pytest.approx(2.4)
+    assert len(waits) == 2
+    assert all(0 < w <= 2.4 for w in waits)
+    assert OpenFigiClient(api_key="k").interval == pytest.approx(0.24)
+
+
+async def test_a_rate_limited_request_is_sent_again_after_the_wait_it_names(
+    monkeypatch: pytest.MonkeyPatch, waits: list[float]
+) -> None:
+    monkeypatch.delenv(API_KEY_ENV, raising=False)
+    answer = MagicMock()
+    answer.body = json.dumps([{"data": [GOOG_RECORD]}]).encode()
+    client = MagicMock()
+    client.fetch = AsyncMock(side_effect=[_rate_limited("7"), _rate_limited(None), answer])
+    with patch("cointoss.sources.openfigi.AsyncHTTPClient", return_value=client):
+        figi = OpenFigiClient(interval=0, rate_limit_retries=RATE_LIMIT_RETRIES)
+        (result,) = await figi.map_identifiers([MappingJob(idType="TICKER", idValue="GOOG")])
+    assert result.resolution is FigiResolution.RESOLVED
+    assert waits == [7.0, RATE_LIMIT_WINDOW]
+
+
+async def test_a_request_still_rate_limited_after_its_retries_degrades(
+    monkeypatch: pytest.MonkeyPatch, waits: list[float]
+) -> None:
+    monkeypatch.delenv(API_KEY_ENV, raising=False)
+    client = MagicMock()
+    client.fetch = AsyncMock(side_effect=_rate_limited("1"))
+    with patch("cointoss.sources.openfigi.AsyncHTTPClient", return_value=client):
+        figi = OpenFigiClient(interval=0, rate_limit_retries=RATE_LIMIT_RETRIES)
+        (result,) = await figi.map_identifiers([MappingJob(idType="TICKER", idValue="GOOG")])
+    assert result.resolution is FigiResolution.NOT_ATTEMPTED
+    assert client.fetch.call_count == RATE_LIMIT_RETRIES + 1
+    assert waits == [1.0] * RATE_LIMIT_RETRIES

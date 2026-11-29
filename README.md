@@ -192,6 +192,21 @@ while it copies. A manual sweep that finds the lock held exits at once with `ano
 holds .../sweep.lock`. The scheduled sweep waits up to 10 minutes for it instead, so a backup
 taken at sweep time delays the day's sweep rather than skipping it.
 
+## Sweep stocks
+
+```bash
+uv run cointoss sweep-stocks          # the latest US session; a no-op if already done
+uv run cointoss sweep-stocks --force  # resolve and retry again anyway
+```
+
+The stock sweep evaluates `yahoo-industries`, the union of Yahoo's top and fastest-growing
+companies in each of its industries, about 2,600 US tickers, and resolves each new ticker to an
+Instrument through OpenFIGI. It runs on its own trigger, `weekday_stock_sweep`, at 22:30 UTC on
+weekdays, after the US close; an existing `woodglue.yaml` needs the trigger added, which
+`cointoss init` prints. The first run asks OpenFIGI about every ticker and takes about ten
+minutes without a key; set `OPENFIGI_API_KEY` in the service's environment for larger batches
+and a higher rate. Tickers OpenFIGI does not know are kept unresolved and retried each run.
+
 ## Where the data lives
 
 The data directory is `--data-dir`, else `$COINTOSS_HOME`, else `~/.local/share/cointoss`.

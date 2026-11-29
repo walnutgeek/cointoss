@@ -39,7 +39,9 @@ from woodglue.config import NamespaceEntry
 from cointoss.app import (
     BACKFILL_TRIGGER,
     DEFAULT_BACKFILL_SCHEDULE,
+    DEFAULT_STOCK_SWEEP_SCHEDULE,
     DEFAULT_SWEEP_SCHEDULE,
+    STOCK_SWEEP_TRIGGER,
     SWEEP_TRIGGER,
     BadRequest,
     NotFound,
@@ -55,8 +57,10 @@ from cointoss.instrument import (
     Observation,
     Source,
 )
+from cointoss.stocks import YAHOO_INDUSTRIES
 from cointoss.store import Store
 from cointoss.universe import UniverseDefinition, UniverseParameters
+from tests.test_stock_sweep import sources as stock_sources
 
 FIXTURE = Path(__file__).parent / "data" / "coingecko_markets_top250.json"
 DAY1_AT = datetime(2026, 9, 30, 0, 5, tzinfo=UTC)
@@ -330,6 +334,52 @@ def test_the_backfill_runs_on_its_own_daily_trigger(ns: Namespace):
     node, trigger = ns.get_trigger(BACKFILL_TRIGGER)
     assert node is backfill_node
     assert trigger.schedule == DEFAULT_BACKFILL_SCHEDULE == "0 1 * * *"
+
+
+def test_the_stock_sweep_runs_on_its_own_weekday_trigger(ns: Namespace):
+    stock_node = ns.get("data:stock_sweep")
+    assert "api" not in stock_node.tags
+    node, trigger = ns.get_trigger(STOCK_SWEEP_TRIGGER)
+    assert node is stock_node
+    assert trigger.schedule == DEFAULT_STOCK_SWEEP_SCHEDULE == "30 22 * * 1-5"
+
+
+STOCKS_AT = datetime(2026, 11, 27, 22, 30, tzinfo=UTC)
+
+
+async def test_the_stock_sweep_evaluates_yahoo_industries_once_a_session(
+    ns: Namespace, data_dir: Path
+):
+    with stock_sources(), patch("cointoss.app.utcnow", return_value=STOCKS_AT):
+        first = await ns.get("data:stock_sweep")()
+    with (
+        stock_sources() as (listings, _),
+        patch("cointoss.app.utcnow", return_value=STOCKS_AT + timedelta(hours=1)),
+    ):
+        again = await ns.get("data:stock_sweep")()
+
+    assert first.run is not None and first.run.n_admitted == 47
+    assert again.already_swept and listings.call_count == 0
+    with Store(data_dir / "cointoss.db") as store:
+        (run,) = store.load_evaluation_runs(YAHOO_INDUSTRIES)
+        assert run.source_asof == STOCKS_AT.date()
+
+
+async def test_the_stock_sweep_writes_under_the_sweep_lock(
+    ns: Namespace, data_dir: Path, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setattr("cointoss.app.LOCK_POLL", 0.01)
+    with (
+        sweep_lock(data_dir),
+        stock_sources() as (listings, _),
+        patch("cointoss.app.utcnow", return_value=STOCKS_AT),
+    ):
+        with pytest.raises(SweepInProgress, match="still held"):
+            await ns.get("data:stock_sweep")(wait=0.05)
+    assert listings.call_count > 0
+    with Store(data_dir / "cointoss.db") as store:
+        assert store.load_universe(YAHOO_INDUSTRIES) is None
+        assert store.load_instruments() == []
 
 
 def bitcoin_member(data_dir: Path) -> None:

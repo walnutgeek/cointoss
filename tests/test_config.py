@@ -36,6 +36,7 @@ from cointoss.ingest import DEFAULT_BAR_WINDOW, DEFAULT_TOP_N, pin_member
 from cointoss.instrument import InstrumentId, Source
 from cointoss.portfolio import PORTFOLIO_HELD
 from cointoss.sources.openfigi import API_KEY_ENV
+from cointoss.stocks import YAHOO_INDUSTRIES
 from cointoss.store import Store
 from cointoss.universe import (
     MemberRole,
@@ -173,6 +174,12 @@ def test_the_portfolio_held_universe_cannot_be_declared():
     """Trades own its Inclusions; a declared band would turn it into a rank universe."""
     with pytest.raises(ReservedUniverse, match=PORTFOLIO_HELD):
         UniverseDeclaration(name=PORTFOLIO_HELD, enter_rank=100, exit_rank=120)
+
+
+def test_the_yahoo_industries_universe_cannot_be_declared():
+    """The stock sweep owns its Listing Rule; a declared band would contradict it."""
+    with pytest.raises(ReservedUniverse, match=YAHOO_INDUSTRIES):
+        UniverseDeclaration(name=YAHOO_INDUSTRIES, enter_rank=100, exit_rank=120)
 
 
 def test_a_definition_dropped_from_config_stays_stored_and_unchanged(store: Store):

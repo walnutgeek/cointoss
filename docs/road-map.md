@@ -30,7 +30,7 @@ whose bearer token `cointoss token` prints; no Identity Provider is configured y
 | `cointoss.instrument` | Instrument identity. Immutable `{type}.{scope}.{symbol}` ids, resolution by External Reference, supersession, Ticker History. ADR-0004. |
 | `cointoss.series` | `UniverseSeries` and `ExposureSeries` over lythonic value types. Step lookup, whole values per date. ADR-0003. |
 | `cointoss.risk` | `RiskModel` with a revision log, `CovarianceSeries` declared and never recomputed. Exact-date lookup. ADR-0005. |
-| `cointoss.sources.openfigi` | OpenFIGI v3 batch mapping. Uncached, deliberately. ADR-0006. |
+| `cointoss.sources.openfigi` | OpenFIGI v3 batch mapping, paced to the rate limit, a 429 optionally sent again (#39). Uncached, deliberately. ADR-0006. |
 | `cointoss.sources.yahoofinance` | `get_info`, `get_prices`, `lookup`, and each industry's top and fastest-growing companies (`industry_listings`, #38). Cached. |
 | `cointoss.sources.coingecko` | Coin list, markets, detail, OHLC, market chart. Cached. |
 | `cointoss.universe` | `UniverseDefinition` with a revision log, Inclusions and Exclusions, pure evaluation of a rank band or a Listing Rule (#38). ADR-0007. |
@@ -40,9 +40,10 @@ whose bearer token `cointoss token` prints; no Identity Provider is configured y
 | `cointoss.datasets` | Datasets read through `frame` (#27, ADR-0010): `instruments`, `bars`, `returns`, `membership`, `changes`, `runs`, and the owned `trades`, `positions` and `portfolio_value`, each holding only the caller's Portfolios and valued at resolved closes (#34). `load` into pandas for the explorer. |
 | `cointoss.ingest` | Pinning a typed ticker: the mandatory FIGI attempt, resolve or mint, retrying an unresolved Instrument. ADR-0004. The daily market sweep (#19): CoinGecko `markets` to Instruments, membership and the day's bars with market cap, written only within the bar window after 00:00 UTC and never over a bar already stored. An Inclusion the listing leaves out is fetched by its CoinGecko id (#33). |
 | `cointoss.backfill` | History backfill (#26): every Instrument ever a member gets a bar for each date with no stored one, from CoinGecko `market_chart` (90 to 365 days) and, for a coin whose Yahoo pair (a hand-kept ticker, `{SYMBOL}-USD`, or a suffixed ticker Yahoo search lists, #36) agrees with CoinGecko within 3% in median over 30 sessions, from Yahoo `period="max"` before today UTC. An accepted pair is a Yahoo External Reference and Ticker History; nothing stored is overwritten. ADR-0009. |
+| `cointoss.stocks` | The stock sweep (#39): Yahoo's industry lists into `yahoo-industries` membership, once per US session. Tickers pinned by Ticker History at `yahoo`, else through one batched FIGI call minting `stock.us.*`; then every unresolved stock's FIGI attempt retried. A golden FIGI file of 19 tricky tickers replays offline. |
 | `cointoss.config` | Universe Declarations in config, reconciled into stored Universe Definitions (#20). `Settings`: the data directory (`--data-dir`, `COINTOSS_HOME`, `~/.local/share/cointoss`), its `cointoss.db` and optional `cointoss.yaml` with `top_n` and `bar_window_hours` (#21). |
-| `cointoss.app` | The `CointossApp` namespace fragment (#21): a `sweep` node on a daily cron trigger, idempotent within a UTC day and serialised by a lock file, a `backfill` node on its own daily trigger an hour later, taking the lock for each write, and read nodes `members`, `changes`, `bars`, `universes_of`, `runs`, `universes` served over woodglue JSON-RPC. Portfolio writes `create_portfolio`, `add_trade`, `void_trade` behind the `portfolio` Role's `call cointoss.portfolio` Grant, owner-only, a traded Instrument held in `portfolio-held` (#33). |
-| `cointoss.cli` | The `cointoss` command (#22): `init` writes `cointoss.yaml`, `woodglue.yaml` and the store, idempotently, and with `--systemd` the `systemd --user` unit; `sweep` runs today's sweep through the fragment's node, with no date to choose; `backfill [--days N]` runs the backfill node; `status` and `token`. `init --unit`, `--port` and `--schedule` let instances run side by side (#23). `portfolio create`, `trade add` and `trade void` call the portfolio writes over JSON-RPC with a bearer token, against the local instance or any `--url` (#33). |
+| `cointoss.app` | The `CointossApp` namespace fragment (#21): a `sweep` node on a daily cron trigger, idempotent within a UTC day and serialised by a lock file, a `backfill` node on its own daily trigger an hour later, taking the lock for each write, a `stock_sweep` node on a weekday trigger after the US close (#39), and read nodes `members`, `changes`, `bars`, `universes_of`, `runs`, `universes` served over woodglue JSON-RPC. Portfolio writes `create_portfolio`, `add_trade`, `void_trade` behind the `portfolio` Role's `call cointoss.portfolio` Grant, owner-only, a traded Instrument held in `portfolio-held` (#33). |
+| `cointoss.cli` | The `cointoss` command (#22): `init` writes `cointoss.yaml`, `woodglue.yaml` and the store, idempotently, and with `--systemd` the `systemd --user` unit; `sweep` runs today's sweep through the fragment's node, with no date to choose; `backfill [--days N]` runs the backfill node; `sweep-stocks [--force]` runs the stock sweep, and `init` reports a missing stock trigger (#39); `status` and `token`. `init --unit`, `--port` and `--schedule` let instances run side by side (#23). `portfolio create`, `trade add` and `trade void` call the portfolio writes over JSON-RPC with a bearer token, against the local instance or any `--url` (#33). |
 
 ### Not built
 
@@ -51,9 +52,8 @@ Everything that makes it a system rather than a library:
 - **Missed days have no membership.** A day the machine was down for is never swept, so it has
   no Evaluation Run or membership; the daily backfill (#26) fills its bars, and those of a sweep
   later than the bar window, but membership is not backfilled (ADR-0008 amendment).
-- **No retry runner.** The daily sweep is a scheduled node (#21), but nothing runs the
-  unresolved retry queue. The stock sweep will retry unresolved stocks (#39); crypto has no
-  retry yet.
+- **No crypto retry runner.** The stock sweep retries every unresolved stock each run (#39);
+  nothing runs the unresolved retry queue for crypto.
 - **No returns.** Nothing turns prices into returns, so no covariance can be computed; the only
   way one enters the system today is a vendor import.
 - **No Portfolio Snapshot.** Positions and value are derived on read from the Trades (#34);
@@ -166,9 +166,11 @@ early, because accumulated history is the one thing that cannot be produced late
    1. **Listing Rule (#38).** Done. A second rule kind: `yahoo-industries` is the union of Yahoo's top
       (up to 50) and fastest-growing (5) companies in each of 145 industries, about 2,600 US
       tickers. Absent from every list means out; no hysteresis.
-   2. **Stock sweep (#39).** Its own trigger, weekdays after the US close. Evaluates the universe,
-      resolves tickers through FIGI (no key needed), retries unresolved stocks, and carries a
-      golden-file FIGI test.
+   2. **Stock sweep (#39).** Done. `stock_sweep` on its own trigger, `weekday_stock_sweep` at
+      22:30 UTC on weekdays, and `cointoss sweep-stocks`. Idempotent within a US session (the
+      latest weekday whose 16:00 New York close has passed). Fetches outside the sweep lock and
+      writes inside it. Resolves tickers through FIGI (no key needed; about ten minutes on a
+      first run), retries unresolved stocks, and carries a golden-file FIGI test.
    3. **Stock bars (#40).** `period="max"` for a new member, then a trailing ten-day window for
       current members and former members with a bar in the last 30 days. A split or dividend in
       the window re-fetches and overwrites history. No exchange calendar.

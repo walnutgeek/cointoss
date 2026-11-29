@@ -1,0 +1,3 @@
+# cointoss.stocks
+
+::: cointoss.stocks

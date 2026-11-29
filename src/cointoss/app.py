@@ -1,4 +1,4 @@
-"""The cointoss namespace: the scheduled daily sweep and backfill, and the read API.
+"""The cointoss namespace: the scheduled sweeps and backfill, and the read API.
 
 `CointossApp` is a lythonic `NamespaceFragment`. woodglue mounts it from `woodglue.yaml` as one
 entry of a namespace's `entries`, and `fragment_entry` builds that entry:
@@ -16,6 +16,8 @@ namespaces:
             triggers: [{name: daily_sweep, schedule: "5 0 * * *"}]
           backfill:
             triggers: [{name: daily_backfill, schedule: "0 1 * * *"}]
+          stock_sweep:
+            triggers: [{name: weekday_stock_sweep, schedule: "30 22 * * 1-5"}]
 ```
 
 The read nodes are tagged `api`, so woodglue serves them over JSON-RPC as `cointoss.data:members`
@@ -29,6 +31,12 @@ logged on its own. It fires an hour after the default sweep; the order is not lo
 since neither overwrites a bar the other stored. It takes the sweep lock for each write rather
 than for its whole run, which is long, so a sweep or backup waiting for the lock gets it within
 one coin's write.
+
+`stock_sweep` (`cointoss.stocks`) evaluates the reserved `yahoo-industries` universe from Yahoo's
+industry lists and resolves their tickers through OpenFIGI, on its own trigger on weekdays after
+the US close, 22:30 UTC by default. It is idempotent within a US session, and like the backfill
+it fetches outside the sweep lock and takes it for its writes, since its OpenFIGI calls are
+paced to minutes on a first run.
 
 The portfolio writes, `create_portfolio`, `add_trade` and `void_trade`, are `api` nodes too, but
 declare the Required Action `WRITE_ACTION`, `write` (woodglue ADR 0005). woodglue runs them over
@@ -124,6 +132,7 @@ from cointoss.portfolio import (
 )
 from cointoss.prices import Bar, as_utc
 from cointoss.series import NotYetStarted
+from cointoss.stocks import StockSweepReport, sweep_stocks
 from cointoss.store import (
     DuplicatePortfolio,
     Store,
@@ -140,6 +149,7 @@ __all__ = [
     "BACKFILL_NODE",
     "BACKFILL_TRIGGER",
     "DEFAULT_BACKFILL_SCHEDULE",
+    "DEFAULT_STOCK_SWEEP_SCHEDULE",
     "DEFAULT_SWEEP_SCHEDULE",
     "FRAGMENT_GREF",
     "NAMESPACE",
@@ -147,6 +157,8 @@ __all__ = [
     "PORTFOLIO_ROLE",
     "SWEEP_LOCK_WAIT",
     "SWEEP_NODE",
+    "STOCK_SWEEP_NODE",
+    "STOCK_SWEEP_TRIGGER",
     "SWEEP_TRIGGER",
     "WRITE_ACTION",
     "ApiError",
@@ -185,6 +197,10 @@ DEFAULT_BACKFILL_SCHEDULE = "0 1 * * *"
 """01:00 UTC: after the default sweep has written the day's bars and released the lock."""
 BACKFILL_NODE = "backfill"
 BACKFILL_TRIGGER = "daily_backfill"
+DEFAULT_STOCK_SWEEP_SCHEDULE = "30 22 * * 1-5"
+"""22:30 UTC on weekdays: after the US close at 16:00 New York, in summer and in winter."""
+STOCK_SWEEP_NODE = "stock_sweep"
+STOCK_SWEEP_TRIGGER = "weekday_stock_sweep"
 FRAGMENT_GREF = "cointoss.app:CointossApp"
 NAMESPACE = "cointoss"
 """The woodglue namespace `cointoss init` mounts the fragment under."""
@@ -215,8 +231,9 @@ def fragment_entry(
     data_dir: Path | None = None,
     schedule: str = DEFAULT_SWEEP_SCHEDULE,
     backfill_schedule: str = DEFAULT_BACKFILL_SCHEDULE,
+    stock_schedule: str = DEFAULT_STOCK_SWEEP_SCHEDULE,
 ) -> dict[str, Any]:
-    """The `woodglue.yaml` namespace entry mounting the fragment with its daily triggers.
+    """The `woodglue.yaml` namespace entry mounting the fragment with its scheduled triggers.
 
     lythonic reads triggers only from configuration, so the default schedule lives here and in
     whatever `cointoss init` writes from it. Without `data_dir` the fragment resolves the data
@@ -231,6 +248,9 @@ def fragment_entry(
             BACKFILL_NODE: {
                 "triggers": [{"name": BACKFILL_TRIGGER, "schedule": backfill_schedule}]
             },
+            STOCK_SWEEP_NODE: {
+                "triggers": [{"name": STOCK_SWEEP_TRIGGER, "schedule": stock_schedule}]
+            },
         },
     }
     if data_dir is not None:
@@ -241,7 +261,7 @@ def fragment_entry(
 def fragment_schedule(
     entry: dict[str, Any], node: str = SWEEP_NODE, trigger: str = SWEEP_TRIGGER
 ) -> str | None:
-    """A node's daily schedule in a namespace entry shaped like `fragment_entry`'s, if any.
+    """A node's schedule in a namespace entry shaped like `fragment_entry`'s, if any.
 
     >>> fragment_schedule(fragment_entry(schedule="35 0 * * *"))
     '35 0 * * *'
@@ -416,7 +436,7 @@ class SweepOutcome(BaseModel):
 
 
 class CointossApp(NamespaceFragment):
-    """The daily sweep and backfill, and the read API over one instance's store."""
+    """The scheduled sweeps and backfill, and the read API over one instance's store."""
 
     settings: Settings
 
@@ -520,6 +540,23 @@ class CointossApp(NamespaceFragment):
         with Store(self.settings.db_path) as store:
             return await run_backfill(
                 store, utcnow(), days=days, lock=lambda: sweep_lock_async(data_dir, wait)
+            )
+
+    @nsnode(tags=["scheduled"])
+    async def stock_sweep(
+        self, force: bool = False, wait: float = SWEEP_LOCK_WAIT
+    ) -> StockSweepReport:
+        """Evaluate `yahoo-industries` for the latest US session closed, and retry unresolved stocks.
+
+        See `cointoss.stocks`. Idempotent within a session unless `force`. Creates the data
+        directory and store if absent. Its writes wait up to `wait` seconds for the sweep lock,
+        and raise `SweepInProgress` if it is still held then.
+        """
+        self.settings.data_dir.mkdir(parents=True, exist_ok=True)
+        data_dir = self.settings.data_dir
+        with Store(self.settings.db_path) as store:
+            return await sweep_stocks(
+                store, utcnow(), force=force, lock=lambda: sweep_lock_async(data_dir, wait)
             )
 
     @nsnode(tags=["api"])

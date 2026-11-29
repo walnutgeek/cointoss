@@ -1,0 +1,449 @@
+{
+ "recorded_at": "2026-11-29T06:37:43+00:00",
+ "source": "https://api.openfigi.com/v3/mapping, anonymous",
+ "cases": [
+  {
+   "ticker": "BRK-B",
+   "job": {
+    "idType": "TICKER",
+    "idValue": "BRK/B",
+    "exchCode": "US"
+   },
+   "result": {
+    "data": [
+     {
+      "figi": "BBG000DWG505",
+      "name": "BERKSHIRE HATHAWAY INC-CL B",
+      "ticker": "BRK/B",
+      "exchCode": "US",
+      "compositeFIGI": "BBG000DWG505",
+      "securityType": "Common Stock",
+      "marketSector": "Equity",
+      "shareClassFIGI": "BBG001S90346",
+      "securityType2": "Common Stock",
+      "securityDescription": "BRK/B"
+     }
+    ]
+   }
+  },
+  {
+   "ticker": "BRK-A",
+   "job": {
+    "idType": "TICKER",
+    "idValue": "BRK/A",
+    "exchCode": "US"
+   },
+   "result": {
+    "data": [
+     {
+      "figi": "BBG000DWCFL4",
+      "name": "BERKSHIRE HATHAWAY INC-CL A",
+      "ticker": "BRK/A",
+      "exchCode": "US",
+      "compositeFIGI": "BBG000DWCFL4",
+      "securityType": "Common Stock",
+      "marketSector": "Equity",
+      "shareClassFIGI": "BBG001S902J2",
+      "securityType2": "Common Stock",
+      "securityDescription": "BRK/A"
+     }
+    ]
+   }
+  },
+  {
+   "ticker": "BF-B",
+   "job": {
+    "idType": "TICKER",
+    "idValue": "BF/B",
+    "exchCode": "US"
+   },
+   "result": {
+    "data": [
+     {
+      "figi": "BBG000BD2NY8",
+      "name": "BROWN-FORMAN CORP-CLASS B",
+      "ticker": "BF/B",
+      "exchCode": "US",
+      "compositeFIGI": "BBG000BD2NY8",
+      "securityType": "Common Stock",
+      "marketSector": "Equity",
+      "shareClassFIGI": "BBG001S5P4H1",
+      "securityType2": "Common Stock",
+      "securityDescription": "BF/B"
+     }
+    ]
+   }
+  },
+  {
+   "ticker": "GOOG",
+   "job": {
+    "idType": "TICKER",
+    "idValue": "GOOG",
+    "exchCode": "US"
+   },
+   "result": {
+    "data": [
+     {
+      "figi": "BBG009S3NB30",
+      "name": "ALPHABET INC-CL C",
+      "ticker": "GOOG",
+      "exchCode": "US",
+      "compositeFIGI": "BBG009S3NB30",
+      "securityType": "Common Stock",
+      "marketSector": "Equity",
+      "shareClassFIGI": "BBG009S3NB21",
+      "securityType2": "Common Stock",
+      "securityDescription": "GOOG"
+     }
+    ]
+   }
+  },
+  {
+   "ticker": "GOOGL",
+   "job": {
+    "idType": "TICKER",
+    "idValue": "GOOGL",
+    "exchCode": "US"
+   },
+   "result": {
+    "data": [
+     {
+      "figi": "BBG009S39JX6",
+      "name": "ALPHABET INC-CL A",
+      "ticker": "GOOGL",
+      "exchCode": "US",
+      "compositeFIGI": "BBG009S39JX6",
+      "securityType": "Common Stock",
+      "marketSector": "Equity",
+      "shareClassFIGI": "BBG009S39JY5",
+      "securityType2": "Common Stock",
+      "securityDescription": "GOOGL"
+     }
+    ]
+   }
+  },
+  {
+   "ticker": "META",
+   "job": {
+    "idType": "TICKER",
+    "idValue": "META",
+    "exchCode": "US"
+   },
+   "result": {
+    "data": [
+     {
+      "figi": "BBG000MM2P62",
+      "name": "META PLATFORMS INC-CLASS A",
+      "ticker": "META",
+      "exchCode": "US",
+      "compositeFIGI": "BBG000MM2P62",
+      "securityType": "Common Stock",
+      "marketSector": "Equity",
+      "shareClassFIGI": "BBG001SQCQC5",
+      "securityType2": "Common Stock",
+      "securityDescription": "META"
+     }
+    ]
+   }
+  },
+  {
+   "ticker": "TSM",
+   "job": {
+    "idType": "TICKER",
+    "idValue": "TSM",
+    "exchCode": "US"
+   },
+   "result": {
+    "data": [
+     {
+      "figi": "BBG000BD8ZK0",
+      "name": "TAIWAN SEMICONDUCTOR-SP ADR",
+      "ticker": "TSM",
+      "exchCode": "US",
+      "compositeFIGI": "BBG000BD8ZK0",
+      "securityType": "ADR",
+      "marketSector": "Equity",
+      "shareClassFIGI": "BBG001S5WWW4",
+      "securityType2": "Depositary Receipt",
+      "securityDescription": "TSM"
+     }
+    ]
+   }
+  },
+  {
+   "ticker": "NVDA",
+   "job": {
+    "idType": "TICKER",
+    "idValue": "NVDA",
+    "exchCode": "US"
+   },
+   "result": {
+    "data": [
+     {
+      "figi": "BBG000BBJQV0",
+      "name": "NVIDIA CORP",
+      "ticker": "NVDA",
+      "exchCode": "US",
+      "compositeFIGI": "BBG000BBJQV0",
+      "securityType": "Common Stock",
+      "marketSector": "Equity",
+      "shareClassFIGI": "BBG001S5TZJ6",
+      "securityType2": "Common Stock",
+      "securityDescription": "NVDA"
+     }
+    ]
+   }
+  },
+  {
+   "ticker": "LEN-B",
+   "job": {
+    "idType": "TICKER",
+    "idValue": "LEN/B",
+    "exchCode": "US"
+   },
+   "result": {
+    "data": [
+     {
+      "figi": "BBG000KKVD81",
+      "name": "LENNAR CORP - B SHS",
+      "ticker": "LEN/B",
+      "exchCode": "US",
+      "compositeFIGI": "BBG000KKVD81",
+      "securityType": "Common Stock",
+      "marketSector": "Equity",
+      "shareClassFIGI": "BBG001SKR1T9",
+      "securityType2": "Common Stock",
+      "securityDescription": "LEN/B"
+     }
+    ]
+   }
+  },
+  {
+   "ticker": "HEI-A",
+   "job": {
+    "idType": "TICKER",
+    "idValue": "HEI/A",
+    "exchCode": "US"
+   },
+   "result": {
+    "data": [
+     {
+      "figi": "BBG000F0CD91",
+      "name": "HEICO CORP-CLASS A",
+      "ticker": "HEI/A",
+      "exchCode": "US",
+      "compositeFIGI": "BBG000F0CD91",
+      "securityType": "Common Stock",
+      "marketSector": "Equity",
+      "shareClassFIGI": "BBG001S96YM2",
+      "securityType2": "Common Stock",
+      "securityDescription": "HEI/A"
+     }
+    ]
+   }
+  },
+  {
+   "ticker": "MOG-A",
+   "job": {
+    "idType": "TICKER",
+    "idValue": "MOG/A",
+    "exchCode": "US"
+   },
+   "result": {
+    "data": [
+     {
+      "figi": "BBG000BP7RH6",
+      "name": "MOOG INC-CLASS A",
+      "ticker": "MOG/A",
+      "exchCode": "US",
+      "compositeFIGI": "BBG000BP7RH6",
+      "securityType": "Common Stock",
+      "marketSector": "Equity",
+      "shareClassFIGI": "BBG001S5T922",
+      "securityType2": "Common Stock",
+      "securityDescription": "MOG/A"
+     }
+    ]
+   }
+  },
+  {
+   "ticker": "FOXA",
+   "job": {
+    "idType": "TICKER",
+    "idValue": "FOXA",
+    "exchCode": "US"
+   },
+   "result": {
+    "data": [
+     {
+      "figi": "BBG00JHNJW99",
+      "name": "FOX CORP - CLASS A",
+      "ticker": "FOXA",
+      "exchCode": "US",
+      "compositeFIGI": "BBG00JHNJW99",
+      "securityType": "Common Stock",
+      "marketSector": "Equity",
+      "shareClassFIGI": "BBG00JHNJX06",
+      "securityType2": "Common Stock",
+      "securityDescription": "FOXA"
+     }
+    ]
+   }
+  },
+  {
+   "ticker": "FOX",
+   "job": {
+    "idType": "TICKER",
+    "idValue": "FOX",
+    "exchCode": "US"
+   },
+   "result": {
+    "data": [
+     {
+      "figi": "BBG00JHNKJY8",
+      "name": "FOX CORP - CLASS B",
+      "ticker": "FOX",
+      "exchCode": "US",
+      "compositeFIGI": "BBG00JHNKJY8",
+      "securityType": "Common Stock",
+      "marketSector": "Equity",
+      "shareClassFIGI": "BBG00JHNKKR3",
+      "securityType2": "Common Stock",
+      "securityDescription": "FOX"
+     }
+    ]
+   }
+  },
+  {
+   "ticker": "SKHY",
+   "job": {
+    "idType": "TICKER",
+    "idValue": "SKHY",
+    "exchCode": "US"
+   },
+   "result": {
+    "data": [
+     {
+      "figi": "BBG0238L5JS9",
+      "name": "SK HYNIX INC-ADR",
+      "ticker": "SKHY",
+      "exchCode": "US",
+      "compositeFIGI": "BBG0238L5JS9",
+      "securityType": "ADR",
+      "marketSector": "Equity",
+      "shareClassFIGI": "BBG0238L5M11",
+      "securityType2": "Depositary Receipt",
+      "securityDescription": "SKHY"
+     }
+    ]
+   }
+  },
+  {
+   "ticker": "CBRS",
+   "job": {
+    "idType": "TICKER",
+    "idValue": "CBRS",
+    "exchCode": "US"
+   },
+   "result": {
+    "data": [
+     {
+      "figi": "BBG00FNFPQH4",
+      "name": "CEREBRAS SYSTEMS INC - A",
+      "ticker": "CBRS",
+      "exchCode": "US",
+      "compositeFIGI": "BBG00FNFPQH4",
+      "securityType": "Common Stock",
+      "marketSector": "Equity",
+      "shareClassFIGI": "BBG00FNFPQJ2",
+      "securityType2": "Common Stock",
+      "securityDescription": "CBRS"
+     }
+    ]
+   }
+  },
+  {
+   "ticker": "AMBQ",
+   "job": {
+    "idType": "TICKER",
+    "idValue": "AMBQ",
+    "exchCode": "US"
+   },
+   "result": {
+    "data": [
+     {
+      "figi": "BBG0026ZDH90",
+      "name": "AMBIQ MICRO INC",
+      "ticker": "AMBQ",
+      "exchCode": "US",
+      "compositeFIGI": "BBG0026ZDH90",
+      "securityType": "Common Stock",
+      "marketSector": "Equity",
+      "shareClassFIGI": "BBG0026ZDHB7",
+      "securityType2": "Common Stock",
+      "securityDescription": "AMBQ"
+     }
+    ]
+   }
+  },
+  {
+   "ticker": "ALMU",
+   "job": {
+    "idType": "TICKER",
+    "idValue": "ALMU",
+    "exchCode": "US"
+   },
+   "result": {
+    "data": [
+     {
+      "figi": "BBG013BHY3G1",
+      "name": "AELUMA INC",
+      "ticker": "ALMU",
+      "exchCode": "US",
+      "compositeFIGI": "BBG013BHY3G1",
+      "securityType": "Common Stock",
+      "marketSector": "Equity",
+      "shareClassFIGI": "BBG013BHY3H0",
+      "securityType2": "Common Stock",
+      "securityDescription": "ALMU"
+     }
+    ]
+   }
+  },
+  {
+   "ticker": "GUER",
+   "job": {
+    "idType": "TICKER",
+    "idValue": "GUER",
+    "exchCode": "US"
+   },
+   "result": {
+    "data": [
+     {
+      "figi": "BBG011YP8X02",
+      "name": "GUERRILLA RF INC",
+      "ticker": "GUER",
+      "exchCode": "US",
+      "compositeFIGI": "BBG011YP8X02",
+      "securityType": "Common Stock",
+      "marketSector": "Equity",
+      "shareClassFIGI": "BBG011YP8X11",
+      "securityType2": "Common Stock",
+      "securityDescription": "GUER"
+     }
+    ]
+   }
+  },
+  {
+   "ticker": "ZZQXV",
+   "job": {
+    "idType": "TICKER",
+    "idValue": "ZZQXV",
+    "exchCode": "US"
+   },
+   "result": {
+    "warning": "No identifier found."
+   }
+  }
+ ]
+}

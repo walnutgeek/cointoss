@@ -5,7 +5,9 @@
 It holds two paths in. Pinning a typed ticker (issue #14): a researcher types a symbol against
 a source, and it is resolved to an Instrument once, at edit time, per ADR-0007. And the daily
 market sweep, `sweep`, which turns one CoinGecko `markets` listing into Instruments,
-membership and bars. The unresolved retry runner is a later step. `hold` puts a traded
+membership and bars. `figi_attempts`, `pin_with_attempt` and `anchor_with_attempt` split
+pinning and retrying around one batched FIGI call, for the stock sweep (`cointoss.stocks`),
+which also runs the unresolved retry for stocks. `hold` puts a traded
 Instrument into `portfolio-held`, whose Inclusions the sweep prices even outside its listing.
 
 It sits apart from its neighbours because it is the one layer that combines them: it makes a
@@ -86,12 +88,17 @@ from cointoss.universe import (
 __all__ = [
     "DEFAULT_BAR_WINDOW",
     "DEFAULT_TOP_N",
+    "FigiAttempt",
     "SweepReport",
     "SweepTooNarrow",
+    "anchor_with_attempt",
     "check_listing_width",
+    "figi_attempts",
     "figi_job",
+    "figi_request",
     "hold",
     "pin_member",
+    "pin_with_attempt",
     "resolve_typed_symbol",
     "retry_resolution",
     "sweep",
@@ -165,13 +172,37 @@ def _anchor_references(
     return tuple(refs)
 
 
-async def _figi_attempt(
-    figi: OpenFigiClient, instrument_type: InstrumentType, job: MappingJob | None
-) -> tuple[FigiResolution, tuple[ExternalReference, ...]] | IdentityResult:
-    """The FIGI outcome and the References it supplies, or a flagged result when it is ambiguous."""
-    if job is None:
-        return FigiResolution.NOT_ATTEMPTED, ()
-    (result,) = await figi.map_identifiers([job])
+FigiAttempt = tuple[FigiResolution, tuple[ExternalReference, ...]] | IdentityResult
+"""The outcome of one FIGI attempt and the References it supplies, or a flagged result."""
+
+
+def figi_request(instrument: Instrument) -> tuple[InstrumentType, MappingJob | None]:
+    """The FIGI attempt a retry of `instrument` makes, from its type, scope and display symbol."""
+    return instrument.type, _figi_job_for(instrument.type, instrument.symbol, instrument.scope)
+
+
+async def figi_attempts(
+    figi: OpenFigiClient, requests: Sequence[tuple[InstrumentType, MappingJob | None]]
+) -> list[FigiAttempt]:
+    """The FIGI outcome of each request, in order, from one batched mapping call.
+
+    A request with no job -- a scope with no FIGI exchange to ask -- is `NOT_ATTEMPTED`, and an
+    answer naming several anchors is flagged for review.
+    """
+    asked = [job for _, job in requests if job is not None]
+    answers = iter(await figi.map_identifiers(asked) if asked else [])
+    attempts: list[FigiAttempt] = []
+    for instrument_type, job in requests:
+        if job is None:
+            attempts.append((FigiResolution.NOT_ATTEMPTED, ()))
+        else:
+            attempts.append(_attempt_from(instrument_type, job, next(answers)))
+    return attempts
+
+
+def _attempt_from(
+    instrument_type: InstrumentType, job: MappingJob, result: MappingResult
+) -> FigiAttempt:
     if result.resolution is not FigiResolution.RESOLVED:
         return result.resolution, ()
     refs = _anchor_references(instrument_type, result)
@@ -182,13 +213,16 @@ async def _figi_attempt(
     return FigiResolution.RESOLVED, refs
 
 
-def _identify(store: Store, obs: Observation) -> IdentityResult:
+def _identify(
+    store: Store, obs: Observation, registry: InstrumentRegistry | None = None
+) -> IdentityResult:
     """Put an Observation through the registry and persist whatever it establishes.
 
     A FIGI answer for a symbol an unresolved Instrument already held at that source on that
     date is that Instrument's retry, so it is anchored there rather than minting a second one.
+    `registry` must hold what the store holds; without one it is loaded.
     """
-    registry = store.load_registry()
+    registry = registry or store.load_registry()
     waiting = _waiting_holder(registry, obs) if obs.is_resolved else None
     result = registry.anchor(waiting.id, obs) if waiting else registry.observe(obs)
     _persist(store, registry, result)
@@ -229,9 +263,27 @@ async def retry_resolution(
     no FIGI exchange -- and nothing is written. An unknown id raises `KeyError`.
     """
     registry = store.load_registry()
+    (attempt,) = await figi_attempts(
+        figi or OpenFigiClient(), [figi_request(registry.get(instrument_id))]
+    )
+    return anchor_with_attempt(store, instrument_id, at, attempt, registry=registry)
+
+
+def anchor_with_attempt(
+    store: Store,
+    instrument_id: InstrumentId,
+    at: date,
+    attempt: FigiAttempt,
+    *,
+    registry: InstrumentRegistry | None = None,
+) -> IdentityResult | None:
+    """`retry_resolution` for a FIGI attempt already made, as `figi_attempts` makes them.
+
+    Lets a runner retry many Instruments from one batched mapping call. `registry` must hold
+    what the store holds; without one it is loaded.
+    """
+    registry = registry or store.load_registry()
     target = registry.get(instrument_id)
-    job = _figi_job_for(target.type, target.symbol, target.scope)
-    attempt = await _figi_attempt(figi or OpenFigiClient(), target.type, job)
     if isinstance(attempt, IdentityResult):
         return attempt
     resolution, references = attempt
@@ -276,14 +328,56 @@ async def resolve_typed_symbol(
         raise ValueError(f"a CoinGecko id names a coin, not a symbol typed against {source}")
     instrument_type = _SOURCE_TYPE[source]
     scope = scope or _DEFAULT_SCOPE[instrument_type]
-    job = figi_job(source, symbol, scope)
-    attempt = await _figi_attempt(figi or OpenFigiClient(), instrument_type, job)
+    (attempt,) = await figi_attempts(
+        figi or OpenFigiClient(), [(instrument_type, figi_job(source, symbol, scope))]
+    )
+    named = _held_or_observation(store, source, symbol, scope, at, attempt)
+    if not isinstance(named, Observation):
+        return named
+    if source is Source.COINGECKO:
+        named = await _with_coingecko_id(named, coingecko or CoinGeckoClient(), coingecko_id)
+    return _pinned(store, named)
+
+
+def pin_with_attempt(
+    store: Store,
+    source: Source,
+    symbol: str,
+    at: date,
+    attempt: FigiAttempt,
+    *,
+    scope: str | None = None,
+    registry: InstrumentRegistry | None = None,
+) -> InstrumentId | None:
+    """`resolve_typed_symbol` for a FIGI attempt already made, as `figi_attempts` makes them.
+
+    Lets a sweep pin many symbols from one batched mapping call, by the same policy. Not for
+    CoinGecko, whose symbols also need the coin's CoinGecko id looked up. `registry` must hold
+    what the store holds; without one it is loaded.
+    """
+    if source is Source.COINGECKO:
+        raise ValueError("a CoinGecko symbol is pinned through resolve_typed_symbol")
+    scope = scope or _DEFAULT_SCOPE[_SOURCE_TYPE[source]]
+    named = _held_or_observation(store, source, symbol, scope, at, attempt)
+    if not isinstance(named, Observation):
+        return named
+    return _pinned(store, named, registry)
+
+
+def _held_or_observation(
+    store: Store, source: Source, symbol: str, scope: str, at: date, attempt: FigiAttempt
+) -> Observation | InstrumentId | None:
+    """The Observation a FIGI attempt makes of a typed symbol, or what it already names.
+
+    Without a FIGI hit, a symbol held in the Ticker History is the Instrument that held it. An
+    ambiguous answer or holder names nothing.
+    """
     if isinstance(attempt, IdentityResult):
         log.warning("%s at %s flagged for review: %s", symbol, source, attempt.review)
         return None
     resolution, references = attempt
     obs = Observation(
-        type=instrument_type,
+        type=_SOURCE_TYPE[source],
         symbol=symbol,
         scope=scope,
         observed_at=at,
@@ -291,19 +385,22 @@ async def resolve_typed_symbol(
         references=references,
         figi_resolution=resolution,
     )
-    if not obs.is_resolved:
-        try:
-            held = store.resolve_symbol(source, obs.symbol, at, scope=scope)
-        except AmbiguousSymbol as exc:
-            log.warning("%s at %s not pinned: %s", symbol, source, exc)
-            return None
-        if held is not None:
-            return held
-    if source is Source.COINGECKO:
-        obs = await _with_coingecko_id(obs, coingecko or CoinGeckoClient(), coingecko_id)
-    result = _identify(store, obs)
+    if obs.is_resolved:
+        return obs
+    try:
+        held = store.resolve_symbol(source, obs.symbol, at, scope=scope)
+    except AmbiguousSymbol as exc:
+        log.warning("%s at %s not pinned: %s", symbol, source, exc)
+        return None
+    return obs if held is None else held
+
+
+def _pinned(
+    store: Store, obs: Observation, registry: InstrumentRegistry | None = None
+) -> InstrumentId | None:
+    result = _identify(store, obs, registry)
     if result.instrument is None:
-        log.warning("%s at %s flagged for review: %s", symbol, source, result.review)
+        log.warning("%s at %s flagged for review: %s", obs.symbol, obs.source, result.review)
         return None
     return result.instrument.id
 

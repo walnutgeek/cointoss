@@ -4,6 +4,7 @@
                                                    create the instance, idempotently
     cointoss sweep    [--data-dir D] [--force]
     cointoss backfill [--data-dir D] [--days N]    fill dates with no stored bar
+    cointoss sweep-stocks [--data-dir D] [--force] evaluate yahoo-industries for the last session
     cointoss status   [--data-dir D]
     cointoss token    [--data-dir D]               print the JSON-RPC bearer token
     cointoss backup   [--data-dir D] DEST          copy the database and configs into DEST
@@ -41,7 +42,10 @@ step of its own.
 run's idempotency rule and takes the same lock, but without waiting for it. It records
 CoinGecko's current listing for today (UTC), so it has no date to choose; a missed past day is
 history backfill: `backfill` calls the fragment's `backfill` node, waiting for the sweep lock
-before each write as the scheduled one does.
+before each write as the scheduled one does. `sweep-stocks` calls the fragment's `stock_sweep`
+node the same way: it evaluates `yahoo-industries` for the latest US session closed, and waits
+for the sweep lock before its writes. `init` reports a kept `woodglue.yaml` that lacks the
+`backfill` or `stock_sweep` trigger, with the entry to add.
 
 `backup` and `restore` are described in `cointoss.backup`. `backup` runs beside a serving
 instance and waits for a sweep in progress; `restore` refuses while the server for its data
@@ -97,10 +101,13 @@ from cointoss.app import (
     BACKFILL_NODE,
     BACKFILL_TRIGGER,
     DEFAULT_BACKFILL_SCHEDULE,
+    DEFAULT_STOCK_SWEEP_SCHEDULE,
     DEFAULT_SWEEP_SCHEDULE,
     NAMESPACE,
     PORTFOLIO_GRANTS,
     PORTFOLIO_ROLE,
+    STOCK_SWEEP_NODE,
+    STOCK_SWEEP_TRIGGER,
     SWEEP_TRIGGER,
     CointossApp,
     NotInitialized,
@@ -124,6 +131,7 @@ from cointoss.instrument import Source
 from cointoss.portfolio import PORTFOLIO_HELD, PortfolioKind, TradeKind
 from cointoss.prices import as_utc
 from cointoss.sources.coingecko import MARKET_CHART_MAX_DAYS
+from cointoss.stocks import YAHOO_INDUSTRIES
 from cointoss.store import Store, UnknownUniverse
 from cointoss.universe import UniverseError
 
@@ -287,11 +295,10 @@ def _sweep_schedule(config: WoodglueConfig) -> str | None:
     return None
 
 
-def _backfill_scheduled(config: WoodglueConfig) -> bool:
-    """Whether a loaded `woodglue.yaml` gives the cointoss fragment its `daily_backfill` trigger."""
+def _scheduled(config: WoodglueConfig, node: str, trigger: str) -> bool:
+    """Whether a loaded `woodglue.yaml` gives the cointoss fragment's `node` its `trigger`."""
     return any(
-        fragment_schedule(entry, BACKFILL_NODE, BACKFILL_TRIGGER) is not None
-        for entry in _namespace_entries(config)
+        fragment_schedule(entry, node, trigger) is not None for entry in _namespace_entries(config)
     )
 
 
@@ -397,8 +404,8 @@ def cmd_init(
     written = _write_new(
         data_dir / WOODGLUE_CONFIG,
         _yaml(
-            "# woodglue: serves the cointoss namespace and runs its daily sweep and backfill "
-            "triggers.\n",
+            "# woodglue: serves the cointoss namespace and runs its sweep, backfill and stock "
+            "sweep triggers.\n",
             woodglue_config(
                 port=DEFAULT_PORT if port is None else port,
                 schedule=schedule or DEFAULT_SWEEP_SCHEDULE,
@@ -413,7 +420,16 @@ def cmd_init(
         _report_differences(config, port=port, schedule=schedule)
     elif schedule is not None:
         _warn_after_bar_window(schedule, settings.bar_window)
-    _report_backfill_trigger(config)
+    _report_trigger(
+        config, BACKFILL_NODE, BACKFILL_TRIGGER, DEFAULT_BACKFILL_SCHEDULE, "backfill daily"
+    )
+    _report_trigger(
+        config,
+        STOCK_SWEEP_NODE,
+        STOCK_SWEEP_TRIGGER,
+        DEFAULT_STOCK_SWEEP_SCHEDULE,
+        "sweep stocks after each US close",
+    )
     _report_explorer(data_dir, config, installed=explorer)
     _report_portfolio_role(config)
 
@@ -446,16 +462,17 @@ def _report_differences(config: WoodglueConfig, *, port: int | None, schedule: s
         )
 
 
-def _report_backfill_trigger(config: WoodglueConfig) -> None:
-    """Say what to add when `woodglue.yaml` does not schedule the backfill."""
-    if _backfill_scheduled(config):
+def _report_trigger(
+    config: WoodglueConfig, node: str, trigger: str, schedule: str, purpose: str
+) -> None:
+    """Say what to add when `woodglue.yaml` does not schedule `node` by `trigger`."""
+    if _scheduled(config, node, trigger):
         return
-    trigger = {"name": BACKFILL_TRIGGER, "schedule": DEFAULT_BACKFILL_SCHEDULE}
     print(
-        f"{WOODGLUE_CONFIG}: no {BACKFILL_TRIGGER} trigger; to backfill daily, add to the "
+        f"{WOODGLUE_CONFIG}: no {trigger} trigger; to {purpose}, add to the "
         "cointoss fragment entry's `configs`:"
     )
-    _print_snippet({BACKFILL_NODE: {"triggers": [trigger]}})
+    _print_snippet({node: {"triggers": [{"name": trigger, "schedule": schedule}]}})
 
 
 def _report_portfolio_role(config: WoodglueConfig) -> None:
@@ -589,6 +606,30 @@ def cmd_backfill(data_dir: Path, days: int) -> int:
     return 0
 
 
+def cmd_sweep_stocks(data_dir: Path, force: bool) -> int:
+    with _loading_settings(data_dir):
+        app = CointossApp(str(data_dir))
+    try:
+        report = asyncio.run(app.stock_sweep(force=force))
+    except SweepInProgress as exc:
+        raise CliError(f"{exc}; nothing written") from exc
+    if report.already_swept:
+        print(f"stock sweep {report.session}: already swept")
+        return 0
+    print(
+        f"stock sweep {report.session} at {report.at.isoformat()}: listed {report.listed}, "
+        f"{report.held} held, {report.resolved} resolved, {report.unresolved} unresolved, "
+        f"{len(report.skipped)} skipped; retried {report.retried}, "
+        f"anchored {len(report.anchored)}"
+    )
+    if report.run is not None:
+        run = report.run
+        print(f"  {run.definition}: {run.outcome}, +{run.n_admitted} -{run.n_dropped}")
+    for ticker, why in sorted(report.skipped.items()):
+        print(f"  {ticker}: skipped {why}")
+    return 0
+
+
 def _server(data_dir: Path) -> tuple[int | None, str]:
     """The pid of the `wgl start` named in its pid file if it is alive, and a word on it.
 
@@ -623,11 +664,15 @@ def cmd_status(data_dir: Path) -> None:
             print(_universe_status(store, declared.name, today))
         if store.load_universe(PORTFOLIO_HELD) is not None:
             print(_universe_status(store, PORTFOLIO_HELD, today))
+        if store.load_universe(YAHOO_INDUSTRIES) is not None:
+            print(_universe_status(store, YAHOO_INDUSTRIES, today, source=Source.YAHOO))
         latest = store.latest_bar_date()
     print(f"last bar {latest}" if latest else "last bar: none yet")
 
 
-def _universe_status(store: Store, name: str, today: dt.date) -> str:
+def _universe_status(
+    store: Store, name: str, today: dt.date, *, source: Source = Source.COINGECKO
+) -> str:
     try:
         runs = store.load_evaluation_runs(name)
     except UnknownUniverse:
@@ -637,9 +682,12 @@ def _universe_status(store: Store, name: str, today: dt.date) -> str:
     run = max(runs, key=lambda r: (r.source_asof, r.run_at))
     # What the run's own sweep wrote: CoinGecko bars stamped with its date, which close the
     # session before (Session Offset), so a resolved read of that date finds none yet.
-    bar_by_member = store.member_bars(name, run.source_asof, source=Source.COINGECKO)
+    bar_by_member = store.member_bars(name, run.source_asof, source=source)
     priced = sum(bar is not None for bar in bar_by_member.values())
-    behind = "" if run.source_asof >= today else f"; BEHIND, today is {today}"
+    # A stock universe is evaluated for the latest US session, which trails today by a day or
+    # more over a weekend, so its age is not reported as falling behind.
+    late = source is Source.COINGECKO and run.source_asof < today
+    behind = f"; BEHIND, today is {today}" if late else ""
     return (
         f"{name}: last run {run.source_asof} at {as_utc(run.run_at).isoformat()} {run.outcome}, "
         f"+{run.n_admitted} -{run.n_dropped}; {len(bar_by_member)} members, "
@@ -826,6 +874,14 @@ def _parser() -> argparse.ArgumentParser:
     sweep.add_argument(
         "--force", action="store_true", help="re-fetch even if today is already swept"
     )
+    sweep_stocks = commands.add_parser(
+        "sweep-stocks",
+        parents=[data],
+        help="evaluate yahoo-industries for the latest US session and resolve its tickers",
+    )
+    sweep_stocks.add_argument(
+        "--force", action="store_true", help="resolve again even if the session is already swept"
+    )
     backfill = commands.add_parser(
         "backfill", parents=[data], help="fill dates with no stored bar from CoinGecko and Yahoo"
     )
@@ -917,6 +973,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return cmd_sweep(data_dir, args.force)
             case "backfill":
                 return cmd_backfill(data_dir, args.days)
+            case "sweep-stocks":
+                return cmd_sweep_stocks(data_dir, args.force)
             case "status":
                 cmd_status(data_dir)
             case "token":

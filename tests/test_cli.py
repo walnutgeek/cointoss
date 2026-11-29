@@ -1,4 +1,4 @@
-"""The `cointoss` CLI: `init`, `sweep`, `status`, `token`.
+"""The `cointoss` CLI: `init`, `sweep`, `sweep-stocks`, `status`, `token`.
 
 Each test runs `cointoss.cli.main` against a temporary data directory. CoinGecko is answered
 from the recorded `markets` listing and the clock is fixed, through the same seam
@@ -24,10 +24,11 @@ import yaml
 from woodglue.cli import load_namespaces
 from woodglue.config import load_config
 
-from cointoss.app import BACKFILL_TRIGGER, SWEEP_TRIGGER, sweep_lock
+from cointoss.app import BACKFILL_TRIGGER, STOCK_SWEEP_TRIGGER, SWEEP_TRIGGER, sweep_lock
 from cointoss.cli import EXPLORER_SCRIPT, explorer_ui, main, render_unit
 from cointoss.config import DEFAULT_UNIVERSES, HOME_ENV, Settings
 from cointoss.store import Store
+from tests.test_stock_sweep import sources as stock_sources
 
 FIXTURE = Path(__file__).parent / "data" / "coingecko_markets_top250.json"
 AT = datetime(2026, 9, 30, 0, 5, tzinfo=UTC)
@@ -299,6 +300,50 @@ def test_init_says_how_to_add_the_backfill_trigger_to_a_kept_woodglue_yaml(
     assert code == 0, out
     assert f"no {BACKFILL_TRIGGER} trigger" in out
     assert f"name: {BACKFILL_TRIGGER}" in out
+
+
+def test_init_says_how_to_add_the_stock_sweep_trigger_to_a_kept_woodglue_yaml(
+    home: Path, capsys: pytest.CaptureFixture[str]
+):
+    code, out = run(capsys, "init", "--data-dir", str(home))
+    assert code == 0, out
+    assert STOCK_SWEEP_TRIGGER not in out
+    woodglue_yaml = home / "woodglue.yaml"
+    config = yaml.safe_load(woodglue_yaml.read_text())
+    del config["namespaces"]["cointoss"]["entries"][0]["configs"]["stock_sweep"]
+    woodglue_yaml.write_text(yaml.safe_dump(config))
+
+    code, out = run(capsys, "init", "--data-dir", str(home))
+
+    assert code == 0, out
+    assert f"no {STOCK_SWEEP_TRIGGER} trigger; to sweep stocks after each US close" in out
+    assert f"name: {STOCK_SWEEP_TRIGGER}" in out
+    assert "30 22 * * 1-5" in out
+
+
+def test_sweep_stocks_reports_the_session_and_status_shows_it(
+    home: Path, capsys: pytest.CaptureFixture[str]
+):
+    assert run(capsys, "init", "--data-dir", str(home))[0] == 0
+    friday = datetime(2026, 11, 27, 22, 30, tzinfo=UTC)
+    with stock_sources(), patch("cointoss.app.utcnow", return_value=friday):
+        code, out = run(capsys, "sweep-stocks", "--data-dir", str(home))
+    assert code == 0, out
+    assert "stock sweep 2026-11-27" in out
+    assert "listed 47, 0 held, 45 resolved, 2 unresolved, 0 skipped" in out
+    assert "yahoo-industries: changed, +47 -0" in out
+
+    with stock_sources(), patch("cointoss.app.utcnow", return_value=friday + timedelta(days=1)):
+        code, out = run(capsys, "sweep-stocks", "--data-dir", str(home))
+    assert code == 0, out
+    assert "stock sweep 2026-11-27: already swept" in out
+
+    with patch("cointoss.cli.utc_today", return_value=friday.date() + timedelta(days=3)):
+        code, out = run(capsys, "status", "--data-dir", str(home))
+    assert code == 0, out
+    line = next(ln for ln in out.splitlines() if ln.startswith("yahoo-industries"))
+    assert "last run 2026-11-27" in line and "47 members" in line
+    assert "BEHIND" not in line
 
 
 def test_status_without_a_database_says_to_run_init(home: Path, capsys: pytest.CaptureFixture[str]):
