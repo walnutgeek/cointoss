@@ -960,7 +960,9 @@ def _parser() -> argparse.ArgumentParser:
     )
     add.add_argument("portfolio_id", type=int, metavar="PORTFOLIO")
     add.add_argument(
-        "instrument", metavar="INSTRUMENT", help="an Instrument Id or a symbol, such as btc"
+        "instrument",
+        metavar="INSTRUMENT",
+        help="an Instrument Id or a symbol, such as btc, or BRK-B with --source yahoo",
     )
     add.add_argument("quantity", type=float, metavar="QUANTITY", help="negative for a sale")
     add.add_argument("--cost", type=float, metavar="USD", help="the trade's total in USD")

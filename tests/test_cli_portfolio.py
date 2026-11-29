@@ -31,6 +31,7 @@ from cointoss.portfolio import PORTFOLIO_HELD
 from cointoss.sources.openfigi import API_KEY_ENV
 from cointoss.store import Store
 from tests.test_app_portfolio import DAY1_AT, market
+from tests.test_portfolio_stocks import TRADED_AT, markets
 
 
 @pytest.fixture
@@ -139,6 +140,20 @@ def test_create_trade_and_void_against_the_local_instance(
     with Store(home / "cointoss.db") as store:
         assert [t.voided for t in store.trades_of(1)] == [True, False]
         assert "crypto.native.neo" in store.require_universe(PORTFOLIO_HELD).parameters.inclusions
+
+
+def test_trade_add_pins_a_yahoo_ticker_and_holds_the_stock(
+    home: Path, capsys: pytest.CaptureFixture[str]
+):
+    with serving(home), markets(TRADED_AT):
+        assert run(capsys, home, "portfolio", "create", "main", "--kind", "paper")[0] == 0
+
+        code, out = run(capsys, home, "trade", "add", "1", "BRK-B", "3", "--source", "yahoo")
+
+    assert code == 0, out
+    assert out.startswith("trade 1: +3 stock.us.brk-b at ")
+    with Store(home / "cointoss.db") as store:
+        assert "stock.us.brk-b" in store.require_universe(PORTFOLIO_HELD).parameters.inclusions
 
 
 def test_a_token_without_the_role_is_refused_in_one_line(

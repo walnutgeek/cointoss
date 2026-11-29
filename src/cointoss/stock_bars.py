@@ -16,7 +16,8 @@ of the same history, so unlike CoinGecko's they are overwritten. For one US sess
   any change the actions do not explain. Should that fetch fail, the window is not written
   either, and the next run sees the action again.
 
-The stocks covered are the current members, on the session, of every universe, and each former
+The stocks covered are the current members, on the session, of every universe, the standing
+Inclusions of every universe, such as a stock traded into `portfolio-held` (#41), and each former
 member with a stored Yahoo bar in the last `FORMER_MEMBER_DAYS` days, so one that leaves a
 universe but still trades keeps its bars, and a delisted one, which Yahoo answers with no
 history, drops out 30 days after its last bar. A stock is fetched by the symbol its Ticker
@@ -156,7 +157,12 @@ async def stock_bars(
 
 
 def _targets(store: Store, session: date) -> tuple[list[_Target], dict[InstrumentId, str]]:
-    """The stocks covered on `session`, in mint order, and those skipped with why."""
+    """The stocks covered on `session`, in mint order, and those skipped with why.
+
+    Each standing Inclusion of every Definition is covered as well as the members, so a stock
+    traded into `portfolio-held` is priced by the next run, before any sweep has recorded it
+    as a member.
+    """
     latest = store.latest_bar_dates(Source.YAHOO)
     recent = session - timedelta(days=FORMER_MEMBER_DAYS)
     covered: set[InstrumentId] = set()
@@ -166,6 +172,11 @@ def _targets(store: Store, session: date) -> tuple[list[_Target], dict[Instrumen
         if current or (last is not None and last >= recent):
             covered.add(interval.instrument_id)
     registry = store.load_registry()
+    for name in store.universe_names():
+        parameters = store.require_universe(name).parameters
+        covered.update(
+            registry.survivor(i).id for i in parameters.inclusions - parameters.exclusions
+        )
     stocks = sorted(
         (i for i in map(registry.get, covered) if i.type is InstrumentType.STOCK),
         key=lambda i: i.mint_seq,

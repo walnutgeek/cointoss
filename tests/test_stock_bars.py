@@ -33,7 +33,13 @@ from cointoss.prices import CorporateActionKind
 from cointoss.sources.yahoofinance import NoSuchTicker
 from cointoss.stock_bars import StockBarsReport, stock_bars
 from cointoss.store import Store
-from cointoss.universe import Listing, UniverseDefinition, UniverseParameters
+from cointoss.universe import (
+    Listing,
+    MemberRole,
+    UniverseDefinition,
+    UniverseMemberRecord,
+    UniverseParameters,
+)
 
 FIRST = date(2026, 1, 5)
 UNIVERSE = "stocks"
@@ -370,3 +376,25 @@ async def test_stocks_with_differing_latest_bars_share_one_batch(store: Store, y
     )
     for instrument_id in (AAA, BBB):
         assert sorted(yahoo_bars(store, instrument_id)) == weekdays(FIRST, session)
+
+
+async def test_a_standing_inclusion_is_covered_before_any_membership_and_an_exclusion_is_not(
+    store: Store, yahoo: FakeYahoo
+):
+    stocks(store, "AAA", "BBB")
+    session = date(2026, 11, 20)
+    parameters = UniverseParameters(inclusions=frozenset({AAA, BBB}), exclusions=frozenset({BBB}))
+    records = [
+        UniverseMemberRecord(role=role, source=Source.YAHOO, symbol_as_typed=s, instrument_id=i)
+        for role, s, i in [
+            (MemberRole.INCLUSION, "AAA", AAA),
+            (MemberRole.INCLUSION, "BBB", BBB),
+            (MemberRole.EXCLUSION, "BBB", BBB),
+        ]
+    ]
+    store.save_universe(UniverseDefinition.create("held", parameters, session), records)
+
+    report = await run(store, yahoo, session)
+
+    assert yahoo.calls == [(["AAA"], "max", None)]
+    assert (report.targets, report.full) == (1, [AAA])

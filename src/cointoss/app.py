@@ -729,7 +729,9 @@ class CointossApp(NamespaceFragment):
         `traded_at` is an ISO time, read as UTC when it has no offset, and now by default.
 
         The Instrument is included in `portfolio-held`, created on first use, so the next
-        sweep writes its bar even when it ranks outside every declared universe.
+        sweep writes a coin's bar even when it ranks outside every declared universe, and the
+        next stock sweep a stock's whole history, listed by Yahoo or not; a stock is typed
+        against `yahoo`.
 
         The other arguments are checked before the Instrument is named, since pinning a symbol
         stores its Instrument. The Inclusion is written before the Trade, each in its own commit:

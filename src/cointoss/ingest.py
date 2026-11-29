@@ -8,7 +8,8 @@ market sweep, `sweep`, which turns one CoinGecko `markets` listing into Instrume
 membership and bars. `figi_attempts`, `pin_with_attempt` and `anchor_with_attempt` split
 pinning and retrying around one batched FIGI call, for the stock sweep (`cointoss.stocks`),
 which also runs the unresolved retry for stocks. `hold` puts a traded
-Instrument into `portfolio-held`, whose Inclusions the sweep prices even outside its listing.
+Instrument into `portfolio-held`, whose Inclusions are priced from their own Price Sources: a
+coin by the sweep, even outside its listing, and a stock by `cointoss.stock_bars` (#41).
 
 It sits apart from its neighbours because it is the one layer that combines them: it makes a
 network call, which `cointoss.instrument` and `cointoss.universe` must not; it applies identity
@@ -511,7 +512,7 @@ async def pin_member(
 
 
 def hold(store: Store, instrument_id: InstrumentId, source: Source, symbol: str, at: date) -> None:
-    """Include a traded Instrument in `portfolio-held`, so the sweep prices it.
+    """Include a traded Instrument in `portfolio-held`, so the sweep or the stock sweep prices it.
 
     The Definition is created on first use with the Instrument as its one Inclusion and no rank
     rule. An Instrument already included changes nothing, so trading it again adds no revision.
