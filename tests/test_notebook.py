@@ -75,7 +75,8 @@ def test_the_ui_entry_runs_jupyterlab_under_its_base_path_in_the_data_dir(
     with patch("os.execv") as execv:
         main(command[3:])
 
-    data_dir = home.parent.absolute()
+    # `Path.cwd()` is the resolved path; on macOS the temp dir sits under the `/var` symlink.
+    data_dir = home.parent.resolve()
     assert os.environ[HOME_ENV] == str(data_dir)
     assert (data_dir / NOTEBOOKS_DIR / STARTER).is_file()
     ((python, argv),) = [call.args for call in execv.call_args_list]
