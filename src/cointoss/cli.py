@@ -101,7 +101,7 @@ from woodglue.access import ADMIN_ROLE, Action, allows
 from woodglue.auth_store import AuthStore
 from woodglue.client import WoodglueClient, WoodglueRpcError
 from woodglue.config import CONFIG_FILENAME as WOODGLUE_CONFIG
-from woodglue.config import WoodglueConfig, load_config
+from woodglue.config import WoodglueConfig, is_package_ref, load_config, package_path
 
 from cointoss.app import (
     BACKFILL_NODE,
@@ -512,6 +512,17 @@ def _print_snippet(content: dict[str, Any]) -> None:
     print("".join(f"  {line}" for line in snippet.splitlines(keepends=True)), end="")
 
 
+def _ui_app_exists(data_dir: Path, app: str) -> bool:
+    """Whether a UI's `app`, a path under `data_dir` or a `package:` reference, is a file."""
+    if not is_package_ref(app):
+        return (data_dir / app).exists()
+    try:
+        package_path(app, directory=False)
+    except ValueError:
+        return False
+    return True
+
+
 def _report_explorer(data_dir: Path, config: WoodglueConfig, *, installed: bool) -> None:
     """Say whether `woodglue.yaml` serves the explorer, and what to change if it cannot."""
     entry = config.uis.get(EXPLORE_UI)
@@ -526,7 +537,7 @@ def _report_explorer(data_dir: Path, config: WoodglueConfig, *, installed: bool)
             f"{WOODGLUE_CONFIG}: uis.{EXPLORE_UI} is configured but Streamlit is not installed "
             "here; install the `ui` extra or remove the UI"
         )
-    elif entry.app is not None and not (data_dir / entry.app).exists():
+    elif entry.app is not None and not _ui_app_exists(data_dir, entry.app):
         print(
             f"{WOODGLUE_CONFIG}: uis.{EXPLORE_UI} app {entry.app} does not exist; "
             f"this install's is {EXPLORER_SCRIPT}; edit it"

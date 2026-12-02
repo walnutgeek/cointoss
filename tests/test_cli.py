@@ -572,6 +572,23 @@ def test_init_reports_an_explorer_app_that_does_not_exist(
     assert "Streamlit is not installed" in out
 
 
+def test_init_resolves_a_package_explorer_app(home: Path, capsys: pytest.CaptureFixture[str]):
+    with patch("cointoss.cli.streamlit_installed", return_value=True):
+        assert run(capsys, "init", "--data-dir", str(home))[0] == 0
+    woodglue_yaml = home / "woodglue.yaml"
+    text = woodglue_yaml.read_text()
+
+    for app, served in [
+        ("package:cointoss/explorer_app.py", True),
+        ("package:cointoss/gone.py", False),
+    ]:
+        woodglue_yaml.write_text(text.replace(str(EXPLORER_SCRIPT), app))
+        with patch("cointoss.cli.streamlit_installed", return_value=True):
+            code, out = run(capsys, "init", "--data-dir", str(home))
+        assert code == 0, out
+        assert ("explorer: /ui/explore/" in out) is served, out
+
+
 @pytest.mark.parametrize(
     "args",
     [
