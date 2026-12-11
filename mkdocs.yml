@@ -97,6 +97,7 @@ nav:
           - "0008 Rows, not blobs": adr/0008-rows-not-blobs-value-types-as-projections.md
           - "0009 Price storage: source-keyed bars": adr/0009-price-storage-source-keyed-bars.md
           - "0010 Datasets read API": adr/0010-datasets-generic-long-framedata-read-api.md
+          - "0011 Portable Portfolio format": adr/0011-portable-portfolio-format.md
   - API Reference:
       - Domain:
           - cointoss.instrument: reference/instrument.md
