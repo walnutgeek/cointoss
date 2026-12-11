@@ -306,6 +306,53 @@ async def test_voiding_twice_is_an_error_and_keeps_the_first_void(ns: Namespace,
         assert store.trades_of(portfolio.id) == [voided]
 
 
+def export(ns: Namespace, caller: Caller, portfolio_id: int) -> Any:
+    with acting_as(caller):
+        return ns.get("data:export_portfolio")(portfolio_id=portfolio_id)
+
+
+async def test_export_carries_the_standing_trades_and_no_instance_ids(ns: Namespace):
+    portfolio = create(ns, ALICE, kind="paper", custodian="Kraken")
+    await add(ns, ALICE, portfolio.id, BTC, quantity=0.5, cost=15_000.0, note="first")
+    mistake = await add(ns, ALICE, portfolio.id, BTC, quantity=50.0)
+    await add(ns, ALICE, portfolio.id, "neo", quantity=10.0, traded_at="2026-09-29T15:00:00")
+    void(ns, ALICE, mistake.id)
+
+    exported = export(ns, ALICE, portfolio.id).model_dump(mode="json")
+
+    assert exported["cointoss_portfolio_version"] == 1
+    assert exported["portfolio"] == {"name": "main", "kind": "paper", "custodian": "Kraken"}
+    neo, btc = exported["trades"]
+    assert neo == {
+        "instrument": {
+            "id": NEO,
+            "symbol": "NEO",
+            "source": "coingecko",
+            "coingecko_id": "neo",
+        },
+        "traded_at": "2026-09-29T15:00:00+00:00",
+        "quantity": 10.0,
+        "kind": "real",
+    }
+    assert btc["instrument"] == {
+        "id": BTC,
+        "symbol": "BTC",
+        "source": "coingecko",
+        "coingecko_id": "bitcoin",
+    }
+    assert (btc["quantity"], btc["cost"], btc["note"]) == (0.5, 15_000.0, "first")
+
+
+async def test_only_the_owner_exports_a_portfolio(ns: Namespace):
+    alices = create(ns, ALICE)
+
+    with pytest.raises(NotFound, match=f"no portfolio {alices.id} of yours"):
+        export(ns, BOB, alices.id)
+    with pytest.raises(NotFound, match="no portfolio 999 of yours"):
+        export(ns, ALICE, 999)
+    assert export(ns, ALICE, alices.id).trades == []
+
+
 class TestOverHttp(tornado.testing.AsyncHTTPTestCase):
     """The write methods over JSON-RPC with auth on, each request carrying a bearer token."""
 
@@ -371,6 +418,8 @@ class TestOverHttp(tornado.testing.AsyncHTTPTestCase):
             assert (
                 self.rpc(token, "cointoss.data:void_trade", trade_id=1)["error"]["code"] == -32003
             )
+            exported = self.rpc(token, "cointoss.data:export_portfolio", portfolio_id=created["id"])
+            assert exported["error"]["code"] == -32003
             assert self.rpc(token, "cointoss.data:universes")["result"] == []
         with Store(Path(self.home.name) / "cointoss.db") as store:
             assert store.portfolios_of("admin") == []
@@ -380,3 +429,11 @@ class TestOverHttp(tornado.testing.AsyncHTTPTestCase):
         admin = self.auth.admin_tokens()[0]
         missing = self.rpc(admin, "cointoss.data:void_trade", trade_id=1)
         assert missing["error"]["code"] == NotFound.code
+        theirs = self.rpc(admin, "cointoss.data:export_portfolio", portfolio_id=created["id"])
+        assert theirs["error"]["code"] == NotFound.code
+        exported = self.rpc(trader, "cointoss.data:export_portfolio", portfolio_id=created["id"])
+        assert exported["result"] == {
+            "cointoss_portfolio_version": 1,
+            "portfolio": {"name": "main", "kind": "real", "custodian": None},
+            "trades": [],
+        }

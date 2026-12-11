@@ -188,6 +188,10 @@ _Avoid_: delete, cancel, reversal
 The Universe Definition, `portfolio-held`, that every traded Instrument is an Inclusion of, so it is priced from its own Price Sources whatever its rank or asset class. No rule, never declared in configuration; trades alone add to it.
 _Avoid_: holdings universe, watchlist
 
+**Portable Portfolio**:
+One Portfolio and its standing Trades as a versioned JSON envelope, for moving it between instances. Carries no instance's ids or owner, and names each Instrument by its Instrument Id with the Identity Source's ticker as a fallback. Not a system of record and not a Snapshot.
+_Avoid_: dump, backup, snapshot
+
 **Trade Kind**:
 Discriminator for Trade provenance: `real` (broker import), `synthetic` (adjustment), `opening_balance` (bootstrap when prior history unknown).
 

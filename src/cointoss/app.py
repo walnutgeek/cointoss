@@ -38,19 +38,21 @@ industry lists, resolves their tickers through OpenFIGI and fetches the stocks' 
 it fetches outside the sweep lock and takes it for its writes, since its OpenFIGI calls are
 paced to minutes on a first run.
 
-The portfolio writes, `create_portfolio`, `add_trade` and `void_trade`, are `api` nodes too, but
-declare the Required Action `WRITE_ACTION`, `write` (woodglue ADR 0005). woodglue runs them over
-JSON-RPC only for a Grant of `write` on the namespace, which no `call` Grant reaches, wildcards
-such as `call *` included; the explorer's Grant and a reader's Role are `call cointoss`. The
-`portfolio` Role (`PORTFOLIO_ROLE`, `PORTFOLIO_GRANTS`) holds `write cointoss` beside
-`call cointoss`, and the built-in `admin` Role reaches every Action. A refused write is answered
-before the node runs, which a JSON-RPC client receives as -32003. woodglue checks only requests
-it serves: a node called in process, as the tests do, runs for any Caller.
+The portfolio writes, `create_portfolio`, `add_trade` and `void_trade`, and `export_portfolio`,
+which hands over a whole Portfolio, are `api` nodes too, but declare the Required Action
+`WRITE_ACTION`, `write` (woodglue ADR 0005). woodglue runs them over JSON-RPC only for a Grant
+of `write` on the namespace, which no `call` Grant reaches, wildcards such as `call *` included;
+the explorer's Grant and a reader's Role are `call cointoss`. The `portfolio` Role
+(`PORTFOLIO_ROLE`, `PORTFOLIO_GRANTS`) holds `write cointoss` beside `call cointoss`, and the
+built-in `admin` Role reaches every Action. A refused write is answered before the node runs,
+which a JSON-RPC client receives as -32003. woodglue checks only requests it serves: a node
+called in process, as the tests do, runs for any Caller.
 
-The caller is the owner: `create_portfolio` records the Caller's User id, and `add_trade` and
-`void_trade` act only on that User's Portfolios. Another User's Portfolio or Trade is reported
-exactly as a missing one is, `NotFound`, so ids do not reveal what others hold. With auth
-disabled every request is woodglue's anonymous Caller, and owns as `anonymous`.
+The caller is the owner: `create_portfolio` records the Caller's User id, and `add_trade`,
+`void_trade` and `export_portfolio` act only on that User's Portfolios. Another User's
+Portfolio or Trade is reported exactly as a missing one is, `NotFound`, so ids do not reveal
+what others hold. With auth disabled every request is woodglue's anonymous Caller, and owns as
+`anonymous`.
 
 Runtime settings come from the data directory (`cointoss.config.Settings`): `init.data_dir` if
 given, else woodglue's instance data directory (`current_mount`), else `$COINTOSS_HOME`, else
@@ -119,7 +121,8 @@ from cointoss.datasets import (
     describe,
     lookup,
 )
-from cointoss.instrument import InstrumentError, InstrumentId, Source
+from cointoss.instrument import Instrument, InstrumentError, InstrumentId, Source
+from cointoss.portable import PortablePortfolio, to_portable
 from cointoss.portfolio import (
     PORTFOLIO_HELD,
     Portfolio,
@@ -776,6 +779,27 @@ class CointossApp(NamespaceFragment):
             if trade is None or not _owns(store, owner, trade.portfolio_id):
                 raise NotFound(f"no trade {trade_id} of yours")
             return store.void_trade(trade_id, at=as_utc(utcnow()))
+
+    @nsnode(tags=["api"], requires=WRITE_ACTION)
+    def export_portfolio(self, portfolio_id: int) -> PortablePortfolio:
+        """One of the caller's Portfolios as a Portable Portfolio, to import into another instance.
+
+        It carries the standing Trades, each naming its Instrument by Id with the Identity
+        Source's ticker beside it (`cointoss.portable`, ADR-0011). Owner-only, as the writes
+        are, and behind the same Grant, since it hands over every Trade the Portfolio holds.
+        """
+        owner = _writer()
+        with self._store() as store:
+            portfolio = store.load_portfolio(portfolio_id)
+            if portfolio is None or portfolio.owner != owner:
+                raise NotFound(f"no portfolio {portfolio_id} of yours")
+            trades = store.trades_of(portfolio_id)
+            instruments: dict[InstrumentId, Instrument] = {}
+            for i in {t.instrument_id for t in trades}:
+                instrument = store.load_instrument(i)
+                assert instrument is not None, "a Trade's Instrument is held by foreign key"
+                instruments[i] = instrument
+            return to_portable(portfolio, trades, instruments)
 
 
 def _writer() -> UserId:

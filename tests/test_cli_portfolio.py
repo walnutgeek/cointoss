@@ -9,6 +9,7 @@ CoinGecko, OpenFIGI and the clock are patched as `tests/test_app_portfolio.py` p
 from __future__ import annotations
 
 import asyncio
+import json
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -151,6 +152,32 @@ def test_create_trade_and_void_against_the_local_instance(
     with Store(home / "cointoss.db") as store:
         assert [t.voided for t in store.trades_of(1)] == [True, False]
         assert "crypto.native.neo" in store.require_universe(PORTFOLIO_HELD).parameters.inclusions
+
+
+def test_export_writes_the_portfolio_as_json_to_stdout_or_a_file(
+    home: Path, capsys: pytest.CaptureFixture[str]
+):
+    with serving(home), market(DAY1_AT):
+        assert run(capsys, home, "portfolio", "create", "main", "--kind", "paper")[0] == 0
+        assert run(capsys, home, "trade", "add", "1", "neo", "10", "--cost", "25")[0] == 0
+
+        code, out = run(capsys, home, "portfolio", "export", "1")
+        assert code == 0, out
+        exported = json.loads(out)
+        assert exported["portfolio"] == {"name": "main", "kind": "paper", "custodian": None}
+        (trade,) = exported["trades"]
+        assert trade["instrument"]["id"] == "crypto.native.neo"
+        assert (trade["quantity"], trade["cost"]) == (10.0, 25.0)
+        assert "note" not in trade
+
+        target = home / "exports" / "main.json"
+        code, out = run(capsys, home, "portfolio", "export", "1", "--out", str(target))
+        assert (code, out) == (0, f"portfolio 1: 1 trade written to {target}\n")
+        assert json.loads(target.read_text()) == exported
+
+        code, out = run(capsys, home, "portfolio", "export", "2")
+        assert code == 1
+        assert out == "cointoss portfolio: no portfolio 2 of yours\n"
 
 
 def test_trade_add_pins_a_yahoo_ticker_and_holds_the_stock(
