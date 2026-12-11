@@ -51,6 +51,11 @@ CONFIG = {"top_n": 120, "universes": [{"name": "cg-top-100", "enter_rank": 100, 
 BTC = "crypto.native.btc"
 NEO = "crypto.native.neo"
 NOT_FOUND = {"warning": "No identifier found."}
+EMPTY: dict[str, Any] = {
+    "cointoss_portfolio_version": 1,
+    "portfolio": {"name": "x", "kind": "real"},
+    "trades": [],
+}
 
 ALICE = Caller(user_id="usr_alice", grant_sets=(tuple(map(Grant.parse, PORTFOLIO_GRANTS)),))
 BOB = Caller(user_id="usr_bob", grant_sets=(tuple(map(Grant.parse, PORTFOLIO_GRANTS)),))
@@ -420,6 +425,8 @@ class TestOverHttp(tornado.testing.AsyncHTTPTestCase):
             )
             exported = self.rpc(token, "cointoss.data:export_portfolio", portfolio_id=created["id"])
             assert exported["error"]["code"] == -32003
+            imported = self.rpc(token, "cointoss.data:import_portfolio", portable=EMPTY)
+            assert imported["error"]["code"] == -32003
             assert self.rpc(token, "cointoss.data:universes")["result"] == []
         with Store(Path(self.home.name) / "cointoss.db") as store:
             assert store.portfolios_of("admin") == []
@@ -437,3 +444,13 @@ class TestOverHttp(tornado.testing.AsyncHTTPTestCase):
             "portfolio": {"name": "main", "kind": "real", "custodian": None},
             "trades": [],
         }
+
+        imported = self.rpc(trader, "cointoss.data:import_portfolio", portable=exported["result"])
+        assert imported["error"]["code"] == Conflict.code
+        copy = self.rpc(
+            trader, "cointoss.data:import_portfolio", portable=exported["result"], name="copy"
+        )["result"]
+        assert (copy["portfolio"]["name"], copy["trades"], copy["remapped"]) == ("copy", [], [])
+        newer = {**EMPTY, "cointoss_portfolio_version": 2}
+        refused = self.rpc(trader, "cointoss.data:import_portfolio", portable=newer)
+        assert refused["error"]["code"] == BadRequest.code

@@ -85,7 +85,13 @@ READ_NODES = {
     "datasets",
     "frame",
 }
-WRITE_NODES = {"create_portfolio", "add_trade", "void_trade", "export_portfolio"}
+WRITE_NODES = {
+    "create_portfolio",
+    "add_trade",
+    "void_trade",
+    "export_portfolio",
+    "import_portfolio",
+}
 """Served over JSON-RPC too, behind the `write` Required Action; see `tests/test_app_portfolio.py`."""
 
 Page = list[dict[str, Any]]

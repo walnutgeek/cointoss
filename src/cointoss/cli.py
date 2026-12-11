@@ -11,6 +11,7 @@
     cointoss restore  [--data-dir D] SRC           copy a backup into a stopped instance
     cointoss portfolio create NAME [--kind K] [--custodian C]       [--url U] [--token=T]
     cointoss portfolio export PORTFOLIO [--out PATH]                [--url U] [--token=T]
+    cointoss portfolio import PATH|- [--name NAME]                  [--url U] [--token=T]
     cointoss trade add PORTFOLIO INSTRUMENT QUANTITY [--cost USD] [--at TIME] [--kind K]
                        [--note N] [--source S] [--coingecko-id ID]  [--url U] [--token=T]
     cointoss trade void TRADE                                       [--url U] [--token=T]
@@ -61,9 +62,10 @@ anything. It leaves `auth.db` alone: `cointoss init` afterwards creates a token 
 `portfolio` and `trade` are JSON-RPC clients of a running server rather than writers of the
 local store, so they work the same from another machine on the tailnet, calling int, and run
 as whoever the token names: that User owns what they create. They call the fragment's
-`create_portfolio`, `add_trade`, `void_trade` and `export_portfolio` (see `cointoss.app` for the
-Role they need). `portfolio export` writes the Portable Portfolio (`cointoss.portable`) as JSON
-to stdout, or to `--out`.
+`create_portfolio`, `add_trade`, `void_trade`, `export_portfolio` and `import_portfolio` (see
+`cointoss.app` for the Role they need). `portfolio export` writes the Portable Portfolio
+(`cointoss.portable`) as JSON to stdout, or to `--out`; `portfolio import` reads one from a file,
+or stdin for `-`, into a new Portfolio, and lists each Instrument Id the server remapped.
 The server is `--url`, else `$COINTOSS_URL`, else the local instance's own `woodglue.yaml`; the
 token is `--token`, else `$COINTOSS_TOKEN`, else the local instance's admin token when calling
 it, else the one `wgl login URL` stored. `init` writes the `portfolio` Role into a new
@@ -912,6 +914,27 @@ def cmd_portfolio_export(endpoint: Endpoint, portfolio_id: int, out: Path | None
     print(f"portfolio {portfolio_id}: {count} trade{'' if count == 1 else 's'} written to {out}")
 
 
+def cmd_portfolio_import(endpoint: Endpoint, path: Path | None, name: str | None) -> None:
+    """Import the Portable Portfolio at `path`, or on stdin when it is None."""
+    where = "stdin" if path is None else str(path)
+    try:
+        text = sys.stdin.read() if path is None else path.read_text()
+    except OSError as exc:
+        raise CliError(f"{where}: {exc.strerror or exc}") from None
+    try:
+        portable = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise CliError(f"{where}: not JSON: {exc}") from None
+    outcome = _call(endpoint, "import_portfolio", portable=portable, name=name)
+    portfolio, count = outcome["portfolio"], len(outcome["trades"])
+    print(
+        f"portfolio {portfolio['id']}: {portfolio['name']} ({portfolio['kind']}), "
+        f"{count} trade{'' if count == 1 else 's'} imported"
+    )
+    for remapped in outcome["remapped"]:
+        print(f"  {remapped['file_id']} -> {remapped['target_id']}")
+
+
 def cmd_trade_add(
     endpoint: Endpoint,
     portfolio_id: int,
@@ -1027,7 +1050,9 @@ def _parser() -> argparse.ArgumentParser:
         f"${TOKEN_ENV}, which keeps it out of the process list (default: ${TOKEN_ENV}, else the "
         "local instance's admin token, else what `wgl login` stored for the URL)",
     )
-    portfolio = commands.add_parser("portfolio", help="create or export a portfolio on a server")
+    portfolio = commands.add_parser(
+        "portfolio", help="create, export or import a portfolio on a server"
+    )
     portfolio_actions = portfolio.add_subparsers(dest="action", required=True)
     create = portfolio_actions.add_parser(
         "create", parents=[server], help="create a portfolio you own"
@@ -1042,6 +1067,11 @@ def _parser() -> argparse.ArgumentParser:
     )
     export.add_argument("portfolio_id", type=int, metavar="PORTFOLIO")
     export.add_argument("--out", type=Path, metavar="PATH", help="write to PATH (default: stdout)")
+    imports = portfolio_actions.add_parser(
+        "import", parents=[server], help="create a portfolio you own from portable JSON"
+    )
+    imports.add_argument("path", metavar="PATH", help="the exported JSON, or - for stdin")
+    imports.add_argument("--name", help="name the portfolio NAME rather than as the file does")
 
     trade = commands.add_parser("trade", help="record or void a trade on a server")
     trade_actions = trade.add_subparsers(dest="action", required=True)
@@ -1107,9 +1137,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                 endpoint = resolve_endpoint(data_dir, args.url, args.token)
                 if args.action == "create":
                     cmd_portfolio_create(endpoint, args.name, args.kind, args.custodian)
-                else:
+                elif args.action == "export":
                     out = None if args.out is None else args.out.expanduser().absolute()
                     cmd_portfolio_export(endpoint, args.portfolio_id, out)
+                else:
+                    path = None if args.path == "-" else Path(args.path).expanduser().absolute()
+                    cmd_portfolio_import(endpoint, path, args.name)
             case "trade":
                 endpoint = resolve_endpoint(data_dir, args.url, args.token)
                 if args.action == "add":

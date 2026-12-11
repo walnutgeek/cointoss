@@ -38,21 +38,21 @@ industry lists, resolves their tickers through OpenFIGI and fetches the stocks' 
 it fetches outside the sweep lock and takes it for its writes, since its OpenFIGI calls are
 paced to minutes on a first run.
 
-The portfolio writes, `create_portfolio`, `add_trade` and `void_trade`, and `export_portfolio`,
-which hands over a whole Portfolio, are `api` nodes too, but declare the Required Action
-`WRITE_ACTION`, `write` (woodglue ADR 0005). woodglue runs them over JSON-RPC only for a Grant
-of `write` on the namespace, which no `call` Grant reaches, wildcards such as `call *` included;
-the explorer's Grant and a reader's Role are `call cointoss`. The `portfolio` Role
-(`PORTFOLIO_ROLE`, `PORTFOLIO_GRANTS`) holds `write cointoss` beside `call cointoss`, and the
-built-in `admin` Role reaches every Action. A refused write is answered before the node runs,
-which a JSON-RPC client receives as -32003. woodglue checks only requests it serves: a node
-called in process, as the tests do, runs for any Caller.
+The portfolio writes, `create_portfolio`, `add_trade`, `void_trade` and `import_portfolio`, and
+`export_portfolio`, which hands over a whole Portfolio, are `api` nodes too, but declare the
+Required Action `WRITE_ACTION`, `write` (woodglue ADR 0005). woodglue runs them over JSON-RPC
+only for a Grant of `write` on the namespace, which no `call` Grant reaches, wildcards such as
+`call *` included; the explorer's Grant and a reader's Role are `call cointoss`. The `portfolio`
+Role (`PORTFOLIO_ROLE`, `PORTFOLIO_GRANTS`) holds `write cointoss` beside `call cointoss`, and
+the built-in `admin` Role reaches every Action. A refused write is answered before the node
+runs, which a JSON-RPC client receives as -32003. woodglue checks only requests it serves: a
+node called in process, as the tests do, runs for any Caller.
 
-The caller is the owner: `create_portfolio` records the Caller's User id, and `add_trade`,
-`void_trade` and `export_portfolio` act only on that User's Portfolios. Another User's
-Portfolio or Trade is reported exactly as a missing one is, `NotFound`, so ids do not reveal
-what others hold. With auth disabled every request is woodglue's anonymous Caller, and owns as
-`anonymous`.
+The caller is the owner: `create_portfolio` and `import_portfolio` record the Caller's User id,
+and `add_trade`, `void_trade` and `export_portfolio` act only on that User's Portfolios. Another
+User's Portfolio or Trade is reported exactly as a missing one is, `NotFound`, so ids do not
+reveal what others hold. With auth disabled every request is woodglue's anonymous Caller, and
+owns as `anonymous`.
 
 Runtime settings come from the data directory (`cointoss.config.Settings`): `init.data_dir` if
 given, else woodglue's instance data directory (`current_mount`), else `$COINTOSS_HOME`, else
@@ -121,8 +121,14 @@ from cointoss.datasets import (
     describe,
     lookup,
 )
-from cointoss.instrument import Instrument, InstrumentError, InstrumentId, Source
-from cointoss.portable import PortablePortfolio, to_portable
+from cointoss.instrument import (
+    AmbiguousSymbol,
+    Instrument,
+    InstrumentError,
+    InstrumentId,
+    Source,
+)
+from cointoss.portable import PortableInstrument, PortablePortfolio, to_portable
 from cointoss.portfolio import (
     PORTFOLIO_HELD,
     Portfolio,
@@ -169,10 +175,12 @@ __all__ = [
     "ChangeView",
     "CointossApp",
     "Conflict",
+    "ImportOutcome",
     "MemberView",
     "MembersView",
     "NotFound",
     "NotInitialized",
+    "Remapping",
     "SweepInProgress",
     "SweepOutcome",
     "Unauthorized",
@@ -436,6 +444,29 @@ class SweepOutcome(BaseModel):
     already_swept: bool
     reconciled: list[UniverseReconciled]
     report: ingest.SweepReport | None
+
+
+class Remapping(BaseModel):
+    """An Instrument Id a Portable Portfolio named, and the Id this instance resolved it to."""
+
+    model_config: ClassVar[ConfigDict] = ConfigDict(frozen=True)
+
+    file_id: InstrumentId
+    target_id: InstrumentId
+
+
+class ImportOutcome(BaseModel):
+    """What `import_portfolio` created: the Portfolio, its Trades, and each Id it remapped.
+
+    `remapped` holds every distinct pair whose Ids differ, in the order the file first names
+    them; an Instrument adopted under the file's own Id is not listed.
+    """
+
+    model_config: ClassVar[ConfigDict] = ConfigDict(frozen=True)
+
+    portfolio: Portfolio
+    trades: list[Trade]
+    remapped: list[Remapping]
 
 
 class CointossApp(NamespaceFragment):
@@ -801,6 +832,125 @@ class CointossApp(NamespaceFragment):
                 instruments[i] = instrument
             return to_portable(portfolio, trades, instruments)
 
+    @nsnode(tags=["api"], requires=WRITE_ACTION)
+    async def import_portfolio(
+        self, portable: PortablePortfolio, name: str | None = None
+    ) -> ImportOutcome:
+        """Create a Portfolio owned by the caller from a Portable Portfolio (ADR-0011).
+
+        `name` overrides the file's; a name the caller already holds is a `Conflict`. Each
+        Trade's Instrument is resolved into this instance before anything is written: the file's
+        Id if stored here and not contradicted by its CoinGecko id or FIGI, else its symbol at
+        its Identity Source on the trade date, else the symbol pinned as `add_trade` pins one,
+        minting an Instrument this instance does not know. Should any Trade name nothing here,
+        `NotFound` lists every such Trade and no Portfolio is created; Instruments pinned on the
+        way stay, as a mint is idempotent. Then the Portfolio is created, each Instrument held
+        in `portfolio-held`, and the Trades recorded in file order.
+        """
+        owner = _writer()
+        today = as_utc(utcnow()).date()
+        chosen = (portable.portfolio.name if name is None else name).strip()
+        if not chosen:
+            raise BadRequest("name: a portfolio needs a name")
+        header = portable.portfolio
+        with self._store() as store:
+            if any(p.name == chosen for p in store.portfolios_of(owner)):
+                raise Conflict(f"{owner} already holds a portfolio named {chosen!r}")
+            targets = await _import_targets(store, portable, today)
+            portfolio = store.create_portfolio(owner, chosen, header.kind, header.custodian)
+            held: set[InstrumentId] = set()
+            for trade, target in zip(portable.trades, targets, strict=True):
+                if target not in held:
+                    ingest.hold(
+                        store, target, trade.instrument.source, trade.instrument.symbol, today
+                    )
+                    held.add(target)
+            trades = [
+                store.record_trade(
+                    portfolio.id,
+                    target,
+                    trade.traded_at,
+                    trade.quantity,
+                    kind=trade.kind,
+                    cost=trade.cost,
+                    note=trade.note,
+                )
+                for trade, target in zip(portable.trades, targets, strict=True)
+            ]
+        pairs = zip((t.instrument.id for t in portable.trades), targets, strict=True)
+        remapped = [Remapping(file_id=f, target_id=t) for f, t in dict.fromkeys(pairs) if f != t]
+        return ImportOutcome(portfolio=portfolio, trades=trades, remapped=remapped)
+
+
+async def _import_targets(
+    store: Store, portable: PortablePortfolio, today: dt.date
+) -> list[InstrumentId]:
+    """The Instrument here each of `portable`'s Trades is in, or `NotFound` listing every miss.
+
+    The error's `data` holds one record per miss: the Trade's 1-based position in the file, the
+    Instrument as the file names it, and why it names nothing here.
+    """
+    pinned: dict[PortableInstrument, InstrumentId | ApiError] = {}
+    targets: list[InstrumentId] = []
+    failures: list[dict[str, Any]] = []
+    for n, trade in enumerate(portable.trades, 1):
+        named = trade.instrument
+        target = _adopted(store, named, trade.traded_at.date())
+        if target is None:
+            if named not in pinned:
+                coingecko_id = named.coingecko_id if named.source is Source.COINGECKO else None
+                try:
+                    pinned[named] = await _pinned_symbol(
+                        store, named.symbol, named.source, today, coingecko_id
+                    )
+                except (BadRequest, NotFound) as exc:
+                    pinned[named] = exc
+            found = pinned[named]
+            if isinstance(found, ApiError):
+                failures.append({"trade": n, **named.model_dump(mode="json"), "reason": str(found)})
+                continue
+            target = found
+        targets.append(target)
+    if failures:
+        count = len(portable.trades)
+        raise NotFound(
+            f"nothing imported: {len(failures)} of {count} trades name no Instrument here:\n  "
+            + "\n  ".join(
+                f"trade {f['trade']}: {f['id']} ({f['symbol']} at {f['source']}): {f['reason']}"
+                for f in failures
+            ),
+            data=failures,
+        )
+    return targets
+
+
+def _adopted(store: Store, named: PortableInstrument, traded_on: dt.date) -> InstrumentId | None:
+    """The stored Instrument `named` is without pinning anything: by Id, else by symbol.
+
+    The Id is adopted unless the stored Instrument's CoinGecko id or anchor FIGI contradicts the
+    file's, since two instances may mint one Id for different things. The symbol is looked up
+    at the Identity Source on the trade date; an ambiguous one names nothing here.
+    """
+    stored = store.load_instrument(named.id)
+    if stored is not None and not _contradicts(stored, named):
+        return stored.id
+    try:
+        return store.resolve_symbol(named.source, named.symbol, traded_on)
+    except AmbiguousSymbol:
+        return None
+
+
+def _contradicts(stored: Instrument, named: PortableInstrument) -> bool:
+    """Whether `stored` and `named` both carry a CoinGecko id or an anchor FIGI, and differ."""
+    theirs = (
+        stored.provider_id(Source.COINGECKO),
+        next((r.value for r in stored.references if r.is_anchor_figi), None),
+    )
+    return any(
+        mine is not None and other is not None and mine != other
+        for mine, other in zip((named.coingecko_id, named.figi), theirs, strict=True)
+    )
+
 
 def _writer() -> UserId:
     """The User a portfolio write runs as."""
@@ -846,15 +996,26 @@ async def _named_instrument(
         if stored is None:
             raise NotFound(f"{instrument} is not stored")
         return stored.id, stored.identity_source, stored.symbol
+    return await _pinned_symbol(store, instrument, source, at, coingecko_id), source, instrument
+
+
+async def _pinned_symbol(
+    store: Store, symbol: str, source: Source, at: dt.date, coingecko_id: str | None
+) -> InstrumentId:
+    """The Instrument a symbol typed against `source` names, resolved or minted on `at`.
+
+    `BadRequest` for a symbol no Instrument Id can be minted from, `NotFound` for one naming
+    no single Instrument.
+    """
     try:
         pinned = await ingest.resolve_typed_symbol(
-            store, source, instrument, at, coingecko_id=coingecko_id
+            store, source, symbol, at, coingecko_id=coingecko_id
         )
-    except ValueError as exc:
+    except (ValueError, InstrumentError) as exc:
         raise BadRequest(str(exc)) from None
     if pinned is None:
-        raise NotFound(f"{instrument!r} typed against {source} names no single Instrument")
-    return pinned, source, instrument
+        raise NotFound(f"{symbol!r} typed against {source} names no single Instrument")
+    return pinned
 
 
 def _choice(enum: type[E], value: str, name: str) -> E:

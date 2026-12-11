@@ -9,6 +9,7 @@ CoinGecko, OpenFIGI and the clock are patched as `tests/test_app_portfolio.py` p
 from __future__ import annotations
 
 import asyncio
+import io
 import json
 import threading
 from collections.abc import Iterator
@@ -178,6 +179,55 @@ def test_export_writes_the_portfolio_as_json_to_stdout_or_a_file(
         code, out = run(capsys, home, "portfolio", "export", "2")
         assert code == 1
         assert out == "cointoss portfolio: no portfolio 2 of yours\n"
+
+
+def test_import_reads_a_file_or_stdin_and_reports_each_remapping(
+    home: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+):
+    portable = {
+        "cointoss_portfolio_version": 1,
+        "portfolio": {"name": "moved", "kind": "paper"},
+        "trades": [
+            {
+                "instrument": {"id": "crypto.native.neo_2", "symbol": "NEO", "source": "coingecko"},
+                "traded_at": "2026-09-29T15:00:00+00:00",
+                "quantity": 10.0,
+                "kind": "real",
+            }
+        ],
+    }
+    path = home.parent / "moved.json"
+    path.write_text(json.dumps(portable))
+    with serving(home), market(DAY1_AT):
+        code, out = run(capsys, home, "portfolio", "import", str(path))
+        assert code == 0, out
+        assert out == (
+            "portfolio 1: moved (paper), 1 trade imported\n"
+            "  crypto.native.neo_2 -> crypto.native.neo\n"
+        )
+
+        code, out = run(capsys, home, "portfolio", "import", str(path))
+        assert (code, out) == (1, f"cointoss portfolio: {_held('moved')}\n")
+
+        monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(portable)))
+        code, out = run(capsys, home, "portfolio", "import", "-", "--name", "copy")
+        assert code == 0, out
+        assert out.startswith("portfolio 2: copy (paper), 1 trade imported\n")
+
+        code, out = run(capsys, home, "portfolio", "import", str(home / "missing.json"))
+        assert code == 1
+        assert out.startswith(f"cointoss portfolio: {home / 'missing.json'}: ")
+        path.write_text("{not json")
+        code, out = run(capsys, home, "portfolio", "import", str(path))
+        assert code == 1
+        assert out.startswith(f"cointoss portfolio: {path}: not JSON")
+
+    with Store(home / "cointoss.db") as store:
+        assert [p.name for p in store.portfolios_of("admin")] == ["copy", "moved"]
+
+
+def _held(name: str) -> str:
+    return f"admin already holds a portfolio named {name!r}"
 
 
 def test_trade_add_pins_a_yahoo_ticker_and_holds_the_stock(
