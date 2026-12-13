@@ -398,3 +398,15 @@ async def test_a_standing_inclusion_is_covered_before_any_membership_and_an_excl
 
     assert yahoo.calls == [(["AAA"], "max", None)]
     assert (report.targets, report.full) == (1, [AAA])
+
+
+async def test_named_instruments_are_the_only_targets_member_or_not(store: Store, yahoo: FakeYahoo):
+    stocks(store, "AAA", "BBB")
+    session = date(2026, 11, 20)
+    members(store, session, BBB)
+
+    report = await run(store, yahoo, session, instruments=[AAA])
+
+    assert yahoo.calls == [(["AAA"], "max", None)]
+    assert (report.targets, report.full) == (1, [AAA])
+    assert yahoo_bars(store, BBB) == {}

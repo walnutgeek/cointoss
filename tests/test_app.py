@@ -93,6 +93,7 @@ WRITE_NODES = {
     "void_trade",
     "export_portfolio",
     "import_portfolio",
+    "ensure_history",
 }
 """Served over JSON-RPC too, behind the `write` Required Action; see `tests/test_app_portfolio.py`."""
 

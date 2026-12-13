@@ -30,6 +30,10 @@ for the latest US session closed: a new stock's whole history, the rest from the
 bar, and a whole history again after a split or dividend. Running it here too fills the bars of
 a stock sweep that did not run, or ran before the bars were written.
 
+A caller may name the Instruments instead, as `ensure_history` does for one: then only those
+are filled, member or not, each folded to its Survivor, the coins here and the stocks through
+`cointoss.stock_bars`.
+
 For coins, only dates with no stored bar from the source are written, so no stored bar is
 overwritten and no Restatement is filed. Membership is not backfilled: `record_membership` refuses a date
 earlier than the latest Evaluation Run.
@@ -47,7 +51,7 @@ import asyncio
 import logging
 import statistics
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from contextlib import AbstractAsyncContextManager, nullcontext
 from datetime import date, datetime
 from typing import ClassVar, ParamSpec, TypeVar
@@ -146,9 +150,9 @@ class BackfillReport(BaseModel):
 
     `paired` are the Instruments whose Yahoo pair was accepted this run; `rejected` maps an
     Instrument whose pair was tried and refused, or has no Yahoo history, to why. `failed` maps
-    an Instrument to a fetch that failed, which leaves its dates for the next run. `skipped`
-    maps a coin that cannot be backfilled, with no CoinGecko id, to why. `targets` counts the
-    coins; `stocks` is what the stock path did.
+    an Instrument to each source whose fetch failed and why, which leaves its dates for the
+    next run. `skipped` maps a coin that cannot be backfilled, with no CoinGecko id, to why.
+    `targets` counts the coins; `stocks` is what the stock path did.
     """
 
     model_config: ClassVar[ConfigDict] = ConfigDict(frozen=True)
@@ -160,7 +164,7 @@ class BackfillReport(BaseModel):
     yahoo_bars: int
     paired: list[InstrumentId]
     rejected: dict[InstrumentId, str]
-    failed: dict[InstrumentId, str]
+    failed: dict[InstrumentId, dict[Source, str]]
     skipped: dict[InstrumentId, str]
     stocks: StockBarsReport
 
@@ -194,13 +198,15 @@ async def backfill(
     days: int = DEFAULT_DAYS,
     coingecko: CoinGeckoClient | None = None,
     lock: WriteLock | None = None,
+    instruments: Collection[InstrumentId] | None = None,
 ) -> BackfillReport:
     """Fill every missing CoinGecko and Yahoo date for every coin ever a member, then stock bars.
 
     `at` is the moment of the run: its UTC date is today, the first date no Yahoo bar is written
-    for a coin, and it stamps the bars' `fetched_at`. `lock` is entered around each write. Raises
-    `ValueError` for a `days` outside `MIN_DAYS` to `MARKET_CHART_MAX_DAYS`, before anything
-    is fetched. See the module docstring for what is written and how a coin is paired.
+    for a coin, and it stamps the bars' `fetched_at`. `lock` is entered around each write.
+    `instruments`, if given, are filled instead of every member. Raises `ValueError` for a
+    `days` outside `MIN_DAYS` to `MARKET_CHART_MAX_DAYS`, before anything is fetched. See the
+    module docstring for what is written and how a coin is paired.
     """
     if not MIN_DAYS <= days <= MARKET_CHART_MAX_DAYS:
         raise ValueError(f"days={days} is outside {MIN_DAYS}..{MARKET_CHART_MAX_DAYS}")
@@ -211,10 +217,12 @@ async def backfill(
         coingecko or CoinGeckoClient(rpm=COINGECKO_RPM),
         lock or nullcontext,
     )
-    targets = _targets(store)
+    targets = _targets(store, instruments)
     for instrument in targets:
         await run.instrument(instrument, days)
-    stocks = await stock_bars(store, moment, session_date(moment), lock=run.lock)
+    stocks = await stock_bars(
+        store, moment, session_date(moment), lock=run.lock, instruments=instruments
+    )
     log.info(
         "backfill %s: %d targets, %d CoinGecko bars, %d Yahoo bars, paired %s, rejected %d",
         moment.date(),
@@ -238,10 +246,17 @@ async def backfill(
     )
 
 
-def _targets(store: Store) -> list[Instrument]:
-    """Every coin survivor that has ever been a member of any universe, in mint order."""
-    ever = {i.instrument_id for i in store.membership_intervals(date.min, date.max)}
-    loaded = [store.load_instrument(i) for i in ever]
+def _targets(store: Store, named: Collection[InstrumentId] | None = None) -> list[Instrument]:
+    """Every coin survivor that has ever been a member of any universe, in mint order.
+
+    `named`, if given, replaces the members, each folded to its Survivor.
+    """
+    if named is None:
+        ever = {i.instrument_id for i in store.membership_intervals(date.min, date.max)}
+        loaded = [store.load_instrument(i) for i in ever]
+    else:
+        registry = store.load_registry()
+        loaded = list({registry.survivor(i).id: registry.survivor(i) for i in named}.values())
     coins = (i for i in loaded if i is not None and i.type is InstrumentType.CRYPTO)
     return sorted(coins, key=lambda i: i.mint_seq)
 
@@ -267,7 +282,7 @@ class _Run:
     yahoo_bars: int
     paired: list[InstrumentId]
     rejected: dict[InstrumentId, str]
-    failed: dict[InstrumentId, str]
+    failed: dict[InstrumentId, dict[Source, str]]
     skipped: dict[InstrumentId, str]
     _last_yahoo: float
 
@@ -287,6 +302,9 @@ class _Run:
         self.skipped = {}
         self._last_yahoo = float("-inf")
 
+    def _fail(self, instrument_id: InstrumentId, source: Source, why: str) -> None:
+        self.failed.setdefault(instrument_id, {})[source] = why
+
     async def instrument(self, instrument: Instrument, days: int) -> None:
         coin_id = instrument.provider_id(Source.COINGECKO)
         if coin_id is None:
@@ -302,7 +320,7 @@ class _Run:
             if isinstance(frame, Exception):
                 why = _reason(frame)
                 log.warning("backfill: Yahoo %s for %s failed: %s", known, instrument.id, why)
-                self.failed[instrument.id] = f"Yahoo {known}: {why}"
+                self._fail(instrument.id, Source.YAHOO, f"Yahoo {known}: {why}")
                 return
         if frame is not None:
             await self._write_yahoo(instrument.id, frame)
@@ -359,14 +377,14 @@ class _Run:
             chart = await self.coingecko.fetch_market_chart(coin_id, days=days)
         except (HTTPClientError, OSError) as exc:
             log.warning("backfill: %s market_chart failed: %s", coin_id, exc)
-            self.failed[instrument_id] = f"CoinGecko market_chart {coin_id}: {exc}"
+            self._fail(instrument_id, Source.COINGECKO, f"CoinGecko market_chart {coin_id}: {exc}")
             return
         midnights = _midnight_days(chart)
         try:
             charted = bars_from_market_chart(instrument_id, chart, self.moment)
         except PriceError as exc:
             log.warning("backfill: %s market_chart unreadable: %s", coin_id, exc)
-            self.failed[instrument_id] = f"CoinGecko market_chart {coin_id}: {exc}"
+            self._fail(instrument_id, Source.COINGECKO, f"CoinGecko market_chart {coin_id}: {exc}")
             return
         bars = [b for b in charted if b.bar_date in midnights]
         if not bars:
@@ -474,7 +492,7 @@ class _Run:
             bars, actions = self._settled(instrument_id, frame)
         except PriceError as exc:
             log.warning("backfill: Yahoo frame for %s unreadable: %s", instrument_id, exc)
-            self.failed[instrument_id] = f"Yahoo frame: {exc}"
+            self._fail(instrument_id, Source.YAHOO, f"Yahoo frame: {exc}")
             return
         if not bars:
             return

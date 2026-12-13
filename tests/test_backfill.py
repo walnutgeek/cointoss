@@ -341,7 +341,7 @@ async def test_a_coin_with_a_malformed_bar_fails_alone(store: Store):
     with sources(), patch.dict(COINS, {"bitcoin": ("btc", -60000.0)}):
         report = await run(store)
 
-    assert "is negative" in report.failed[btc]
+    assert "is negative" in report.failed[btc][CG]
     assert stamped(store, btc, CG) == []
     window = [WINDOW_START + timedelta(days=n) for n in range(366)]
     for instrument_id in (ETH, SOL, BEAM):
@@ -451,3 +451,33 @@ async def test_a_hand_kept_ticker_is_tried_before_the_guess_and_still_price_chec
     instrument = store.load_instrument(tao)
     assert instrument is not None
     assert ExternalReference.provider_id("yahoo", "TAO22974-USD") in instrument.references
+
+
+async def test_named_instruments_are_the_only_coins_filled_member_or_not(store: Store):
+    (btc,) = seed(store, ("bitcoin",))
+    eth = mint(store, "ethereum")
+
+    with sources() as yahoo:
+        report = await run(store, instruments=[eth])
+
+    assert report.targets == 1
+    assert report.paired == [eth]
+    assert yahoo.asked == ["ETH-USD"]
+    assert stamped(store, btc, CG) == []
+    assert stamped(store, eth, YH)[0] == YAHOO_START
+
+
+async def test_a_failure_at_each_source_is_reported_under_each(store: Store):
+    (btc,) = seed(store, ("bitcoin",))
+    with sources():
+        await run(store)
+
+    with (
+        sources(),
+        patch.dict(COINS, {"bitcoin": ("btc", -60000.0)}),
+        patch.dict(YAHOO, {"BTC-USD": FrameData(columns=["date"], data=[])}),
+    ):
+        report = await run(store, AT + timedelta(hours=2))
+
+    assert set(report.failed[btc]) == {CG, YH}
+    assert "is negative" in report.failed[btc][CG]
