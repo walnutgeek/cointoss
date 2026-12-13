@@ -673,9 +673,10 @@ def cmd_backfill(data_dir: Path, days: int) -> int:
     _print_stock_bars(report.stocks)
     for instrument_id in report.paired:
         print(f"  {instrument_id}: paired with Yahoo")
+    failed = {i: "; ".join(by_source.values()) for i, by_source in report.failed.items()}
     for label, why_by_id in (
         ("rejected", report.rejected),
-        ("FAILED", report.failed),
+        ("FAILED", failed),
         ("skipped", report.skipped),
     ):
         for instrument_id, why in sorted(why_by_id.items()):

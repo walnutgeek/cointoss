@@ -123,6 +123,8 @@ from cointoss.datasets import (
     describe,
     lookup,
 )
+from cointoss.history import HistoryOutcome
+from cointoss.history import ensure_history as fill_history
 from cointoss.instrument import (
     AmbiguousSymbol,
     Instrument,
@@ -889,6 +891,35 @@ class CointossApp(NamespaceFragment):
         pairs = zip((t.instrument.id for t in portable.trades), targets, strict=True)
         remapped = [Remapping(file_id=f, target_id=t) for f, t in dict.fromkeys(pairs) if f != t]
         return ImportOutcome(portfolio=portfolio, trades=trades, remapped=remapped)
+
+    @nsnode(tags=["api"], requires=WRITE_ACTION)
+    async def ensure_history(
+        self, instrument: str, source: str = Source.COINGECKO, coingecko_id: str | None = None
+    ) -> HistoryOutcome:
+        """Pin an Instrument as `add_trade` does and fill its missing bars now (`cointoss.history`).
+
+        `instrument`, `source` and `coingecko_id` mean what they mean on `add_trade`, so an
+        Instrument Candidate passes straight in. Behind the `write` Required Action, since it
+        stores Instruments and bars, but owns nothing, so it runs for any Caller. The Instrument
+        is not held in `portfolio-held`. Each write waits up to `SWEEP_LOCK_WAIT` seconds for
+        the sweep lock and raises `SweepInProgress` if it is still held then.
+        """
+        now = as_utc(utcnow())
+        typed_source = _choice(Source, source, "source")
+        data_dir = self.settings.data_dir
+        wait = SWEEP_LOCK_WAIT
+        with self._store() as store:
+            known = {i.id for i in store.load_instruments()}
+            named, _, _ = await _named_instrument(
+                store, instrument, typed_source, now.date(), coingecko_id
+            )
+            return await fill_history(
+                store,
+                named,
+                now,
+                minted=named not in known,
+                lock=lambda: sweep_lock_async(data_dir, wait),
+            )
 
 
 async def _import_targets(

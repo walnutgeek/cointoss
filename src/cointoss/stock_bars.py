@@ -27,6 +27,9 @@ No bar or action dated after the session is written, so a run before the close n
 the session still trading. Tickers are fetched `BATCH_SIZE` at a time through one
 `yf.download`, `YAHOO_INTERVAL` between batches. Every fetch happens outside the `lock` and
 each batch's writes inside it, reading the store again once it is held.
+
+A caller may name the stocks instead, as `ensure_history` does for one Instrument: then only
+those are covered, member or not, each folded to its Survivor.
 """
 
 from __future__ import annotations
@@ -34,7 +37,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterator, Sequence
 from contextlib import AbstractAsyncContextManager, nullcontext
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -43,7 +46,13 @@ from typing import ClassVar
 from pydantic import BaseModel, ConfigDict
 
 from cointoss import FrameData
-from cointoss.instrument import Instrument, InstrumentId, InstrumentType, Source
+from cointoss.instrument import (
+    Instrument,
+    InstrumentId,
+    InstrumentRegistry,
+    InstrumentType,
+    Source,
+)
 from cointoss.prices import Bar, CorporateAction, PriceError, as_utc, bars_from_yahoo
 from cointoss.sources.yahoofinance import NoSuchTicker, get_prices_batch
 from cointoss.store import Store
@@ -108,13 +117,16 @@ async def stock_bars(
     session: date,
     *,
     lock: WriteLock | None = None,
+    instruments: Collection[InstrumentId] | None = None,
 ) -> StockBarsReport:
     """Fetch and write the bars of every stock covered, through `session`. See the module.
 
-    `at` is the moment of the run and stamps the bars' `fetched_at`.
+    `at` is the moment of the run and stamps the bars' `fetched_at`. `instruments`, if given,
+    are the stocks covered instead of the universes' members and Inclusions; any not a stock
+    is ignored.
     """
     run = _Run(store, as_utc(at), session, lock or nullcontext)
-    targets, skipped = _targets(store, session)
+    targets, skipped = _targets(store, session, instruments)
     window_start = session - timedelta(days=WINDOW_DAYS)
     starts = {
         t.instrument_id: min(window_start, t.last_bar) for t in targets if t.last_bar is not None
@@ -156,27 +168,21 @@ async def stock_bars(
     return report
 
 
-def _targets(store: Store, session: date) -> tuple[list[_Target], dict[InstrumentId, str]]:
+def _targets(
+    store: Store, session: date, named: Collection[InstrumentId] | None = None
+) -> tuple[list[_Target], dict[InstrumentId, str]]:
     """The stocks covered on `session`, in mint order, and those skipped with why.
 
     Each standing Inclusion of every Definition is covered as well as the members, so a stock
     traded into `portfolio-held` is priced by the next run, before any sweep has recorded it
-    as a member.
+    as a member. `named` replaces both.
     """
     latest = store.latest_bar_dates(Source.YAHOO)
-    recent = session - timedelta(days=FORMER_MEMBER_DAYS)
-    covered: set[InstrumentId] = set()
-    for interval in store.membership_intervals(date.min, date.max):
-        current = interval.valid_to is None or interval.valid_to > session
-        last = latest.get(interval.instrument_id)
-        if current or (last is not None and last >= recent):
-            covered.add(interval.instrument_id)
     registry = store.load_registry()
-    for name in store.universe_names():
-        parameters = store.require_universe(name).parameters
-        covered.update(
-            registry.survivor(i).id for i in parameters.inclusions - parameters.exclusions
-        )
+    if named is not None:
+        covered = {registry.survivor(i).id for i in named}
+    else:
+        covered = _covered(store, session, latest, registry)
     stocks = sorted(
         (i for i in map(registry.get, covered) if i.type is InstrumentType.STOCK),
         key=lambda i: i.mint_seq,
@@ -190,6 +196,25 @@ def _targets(store: Store, session: date) -> tuple[list[_Target], dict[Instrumen
             continue
         targets.append(_Target(instrument.id, ticker, latest.get(instrument.id)))
     return targets, skipped
+
+
+def _covered(
+    store: Store, session: date, latest: dict[InstrumentId, date], registry: InstrumentRegistry
+) -> set[InstrumentId]:
+    """The universes' current members, recent former members and standing Inclusions."""
+    recent = session - timedelta(days=FORMER_MEMBER_DAYS)
+    covered: set[InstrumentId] = set()
+    for interval in store.membership_intervals(date.min, date.max):
+        current = interval.valid_to is None or interval.valid_to > session
+        last = latest.get(interval.instrument_id)
+        if current or (last is not None and last >= recent):
+            covered.add(interval.instrument_id)
+    for name in store.universe_names():
+        parameters = store.require_universe(name).parameters
+        covered.update(
+            registry.survivor(i).id for i in parameters.inclusions - parameters.exclusions
+        )
+    return covered
 
 
 def _ticker(instrument: Instrument, session: date) -> str | None:
