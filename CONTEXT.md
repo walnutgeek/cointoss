@@ -58,6 +58,10 @@ _Avoid_: canonical, master, primary, winner
 The collection of known Instruments, and the authority that turns an observation from a source into the Instrument it belongs to.
 _Avoid_: catalog, directory, master, book
 
+**Instrument Candidate**:
+A search result: a symbol at a source that may name an Instrument, marked with the Instrument it already is when one is stored. Searching never stores one; it becomes an Instrument only when pinned.
+_Avoid_: match, hit, lookup result
+
 **Ticker History**:
 The record of which symbols an Instrument traded under at which source, and between which dates. Resolves symbols supplied by people and documents at a point in time. Not a means of establishing identity, and not vendor-neutral: two sources may name one Instrument differently at the same moment.
 _Avoid_: alias, rename, symbol mapping

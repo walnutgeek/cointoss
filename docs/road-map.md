@@ -44,8 +44,8 @@ whose bearer token `cointoss token` prints; no Identity Provider is configured y
 | `cointoss.stocks` | The stock sweep (#39): Yahoo's industry lists into `yahoo-industries` membership, once per US session. Tickers pinned by Ticker History at `yahoo`, else through one batched FIGI call minting `stock.us.*`; then every unresolved stock's FIGI attempt retried. A golden FIGI file of 19 tricky tickers replays offline. Each stock's Yahoo sector and industry into the `yahoo-industry` Exposure Series, appended only on change (#42). Then the stocks' bars (`cointoss.stock_bars`). |
 | `cointoss.stock_bars` | Stock bars (#40): Yahoo `period="max"` for a stock with no bar, else a ten-day window reaching back to its latest bar, writing the sessions not stored; a new split or dividend in the window re-fetches and overwrites the whole history. Current members and standing Inclusions of every universe (#41), and former members with a bar in the last 30 days. Batched `yf.download`, run by the stock sweep and by `backfill`. |
 | `cointoss.config` | Universe Declarations in config, reconciled into stored Universe Definitions (#20). `Settings`: the data directory (`--data-dir`, `COINTOSS_HOME`, `~/.local/share/cointoss`), its `cointoss.db` and optional `cointoss.yaml` with `top_n` and `bar_window_hours` (#21). |
-| `cointoss.app` | The `CointossApp` namespace fragment (#21): a `sweep` node on a daily cron trigger, idempotent within a UTC day and serialised by a lock file, a `backfill` node on its own daily trigger an hour later, taking the lock for each write, a `stock_sweep` node on a weekday trigger after the US close (#39), and read nodes `members`, `changes`, `bars`, `universes_of`, `runs`, `universes` served over woodglue JSON-RPC. Portfolio writes `create_portfolio`, `add_trade`, `void_trade` behind the `portfolio` Role's `call cointoss.portfolio` Grant, owner-only, a traded Instrument held in `portfolio-held` (#33), and `export_portfolio` (#46) and `import_portfolio` (#47) behind the same Grant. Import resolves each Trade's Instrument by the file's Id, else its symbol on the trade date, else pins or mints it as `add_trade` does, reports each Id it remapped, and creates nothing if any Trade names no Instrument. |
-| `cointoss.cli` | The `cointoss` command (#22): `init` writes `cointoss.yaml`, `woodglue.yaml` and the store, idempotently, and with `--systemd` the `systemd --user` unit; `sweep` runs today's sweep through the fragment's node, with no date to choose; `backfill [--days N]` runs the backfill node; `sweep-stocks [--force]` runs the stock sweep, and `init` reports a missing stock trigger (#39); `status` and `token`. `init --unit`, `--port` and `--schedule` let instances run side by side (#23). `portfolio create`, `trade add` and `trade void` call the portfolio writes over JSON-RPC with a bearer token, against the local instance or any `--url` (#33); `portfolio export [--out PATH]` writes a Portable Portfolio as JSON (#46), and `portfolio import PATH [--name N]` reads one, from stdin for `-`, into a new Portfolio, listing each Id remapping (#47). |
+| `cointoss.app` | The `CointossApp` namespace fragment (#21): a `sweep` node on a daily cron trigger, idempotent within a UTC day and serialised by a lock file, a `backfill` node on its own daily trigger an hour later, taking the lock for each write, a `stock_sweep` node on a weekday trigger after the US close (#39), and read nodes `members`, `changes`, `bars`, `universes_of`, `runs`, `universes` served over woodglue JSON-RPC. Portfolio writes `create_portfolio`, `add_trade`, `void_trade` behind the `portfolio` Role's `call cointoss.portfolio` Grant, owner-only, a traded Instrument held in `portfolio-held` (#33), and `list_portfolios`, `export_portfolio` (#46) and `import_portfolio` (#47) behind the same Grant. Import resolves each Trade's Instrument by the file's Id, else its symbol on the trade date, else pins or mints it as `add_trade` does, reports each Id it remapped, and creates nothing if any Trade names no Instrument. |
+| `cointoss.cli` | The `cointoss` command (#22): `init` writes `cointoss.yaml`, `woodglue.yaml` and the store, idempotently, and with `--systemd` the `systemd --user` unit; `sweep` runs today's sweep through the fragment's node, with no date to choose; `backfill [--days N]` runs the backfill node; `sweep-stocks [--force]` runs the stock sweep, and `init` reports a missing stock trigger (#39); `status` and `token`. `init --unit`, `--port` and `--schedule` let instances run side by side (#23). `portfolio create`, `trade add` and `trade void` call the portfolio writes over JSON-RPC with a bearer token, against the local instance or any `--url` (#33); `portfolio list` prints the Portfolios the token's User owns; `portfolio export [--out PATH]` writes a Portable Portfolio as JSON (#46), and `portfolio import PATH [--name N]` reads one, from stdin for `-`, into a new Portfolio, listing each Id remapping (#47). |
 
 ### Not built
 
@@ -196,11 +196,26 @@ early, because accumulated history is the one thing that cannot be produced late
       records already, appends nothing; an entry is appended only when a stock is listed for
       the first time or moves. The `industries` Dataset reads the entry in force on a date,
       filtered by sector or industry, so the explorer filters by industry with no new UI code.
-9. **Returns, stored.** Whatever representation the estimator needs, beyond the derived-on-read
+9. **Notebook API and examples.** Decided 2026-12-12. Notebooks reach more than Datasets through
+   a generic typed `call`, and example notebooks show what it is for. Workflow logic such as
+   reconstructing trades from a holdings CSV stays in the notebook; cointoss adds only
+   primitives it cannot do client-side. In order:
+   1. **`search` (#48).** Instrument Candidates from stored Instruments, Yahoo `lookup` and
+      CoinGecko's coin list. A read: pins nothing, no FIGI call.
+   2. **`ensure_history` (#49).** Pins an Instrument as `add_trade` does and fills its missing
+      bars now, behind `write`, without holding it in `portfolio-held`.
+   3. **`Client.call` (#50).** Pydantic models in and out. The generic parts are woodglue's:
+      a blocking client usable in Jupyter, return types beyond one model, any-typed params,
+      typed errors, and URL and token from a UI process's environment
+      (walnutgeek/woodglue#42-#46).
+   4. **Reconstruct a portfolio (#51).** An example notebook turning `ticker, source,
+      quantity, cost_per_share` into dated `synthetic` Trades: plausible date ranges from
+      bars, the user picks, a Portable Portfolio is written and optionally imported.
+10. **Returns, stored.** Whatever representation the estimator needs, beyond the derived-on-read
    dataset of step 5.
-10. **The estimator.** Closes ADR-0005's gap so a covariance can be computed rather than only
+11. **The estimator.** Closes ADR-0005's gap so a covariance can be computed rather than only
     imported.
-11. **The FIGI mapping cache.** ADR-0006's `(universe_name, as_of)` key.
+12. **The FIGI mapping cache.** ADR-0006's `(universe_name, as_of)` key.
 
 ## Settled in grilling
 
