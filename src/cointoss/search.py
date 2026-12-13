@@ -102,14 +102,15 @@ async def search(
     source: Source | None = None,
     limit: int = DEFAULT_LIMIT,
     coingecko: CoinGeckoClient | None = None,
-    coin_list: CoinList = COIN_LIST,
+    coin_list: CoinList | None = None,
 ) -> list[InstrumentCandidate]:
     """The Instrument Candidates `query` names, stored ones first; see the module docstring.
 
     `source` keeps only candidates at that source: a stored Instrument is listed under it when
     its Ticker History holds a symbol there. `limit` caps the candidates from each of the
     stored Instruments, Yahoo and CoinGecko, so a long Yahoo answer cannot crowd out the coins.
-    Yahoo's ticker history is consulted as of `today`.
+    Yahoo's ticker history is consulted as of `today`. `coin_list` defaults to the process-wide
+    `COIN_LIST`, looked up per call so a test can replace it.
     """
     query = query.strip()
     listed: set[InstrumentId] = set()
@@ -118,7 +119,7 @@ async def search(
         rows = await asyncio.to_thread(_yahoo_rows, query)
         candidates += _capped(_yahoo(store, rows, today), listed, limit)
     if source in (None, Source.COINGECKO):
-        coins = await coin_list.coins(coingecko or CoinGeckoClient())
+        coins = await (coin_list or COIN_LIST).coins(coingecko or CoinGeckoClient())
         candidates += _capped(_coingecko(store, query, coins), listed, limit)
     return candidates
 
