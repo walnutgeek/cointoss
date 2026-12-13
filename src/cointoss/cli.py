@@ -10,6 +10,7 @@
     cointoss backup   [--data-dir D] DEST          copy the database and configs into DEST
     cointoss restore  [--data-dir D] SRC           copy a backup into a stopped instance
     cointoss portfolio create NAME [--kind K] [--custodian C]       [--url U] [--token=T]
+    cointoss portfolio list                                         [--url U] [--token=T]
     cointoss portfolio export PORTFOLIO [--out PATH]                [--url U] [--token=T]
     cointoss portfolio import PATH|- [--name NAME]                  [--url U] [--token=T]
     cointoss trade add PORTFOLIO INSTRUMENT QUANTITY [--cost USD] [--at TIME] [--kind K]
@@ -62,8 +63,8 @@ anything. It leaves `auth.db` alone: `cointoss init` afterwards creates a token 
 `portfolio` and `trade` are JSON-RPC clients of a running server rather than writers of the
 local store, so they work the same from another machine on the tailnet, calling int, and run
 as whoever the token names: that User owns what they create. They call the fragment's
-`create_portfolio`, `add_trade`, `void_trade`, `export_portfolio` and `import_portfolio` (see
-`cointoss.app` for the Role they need). `portfolio export` writes the Portable Portfolio
+`create_portfolio`, `list_portfolios`, `add_trade`, `void_trade`, `export_portfolio` and
+`import_portfolio` (see `cointoss.app` for the Role they need). `portfolio export` writes the Portable Portfolio
 (`cointoss.portable`) as JSON to stdout, or to `--out`; `portfolio import` reads one from a file,
 or stdin for `-`, into a new Portfolio, and lists each Instrument Id the server remapped.
 The server is `--url`, else `$COINTOSS_URL`, else the local instance's own `woodglue.yaml`; the
@@ -873,7 +874,7 @@ def resolve_endpoint(data_dir: Path, url: str | None, token: str | None) -> Endp
     return Endpoint(f"http://{host}:{config.port}", token)
 
 
-def _call(endpoint: Endpoint, method: str, **params: Any) -> dict[str, Any]:
+def _call(endpoint: Endpoint, method: str, **params: Any) -> Any:
     """Call one of the fragment's JSON-RPC methods; a failure of any kind is a `CliError`."""
 
     async def call() -> Any:
@@ -897,6 +898,15 @@ def cmd_portfolio_create(endpoint: Endpoint, name: str, kind: str, custodian: st
         f"portfolio {portfolio['id']}: {portfolio['name']} ({portfolio['kind']}), "
         f"owned by {portfolio['owner']}"
     )
+
+
+def cmd_portfolio_list(endpoint: Endpoint) -> None:
+    portfolios = _call(endpoint, "list_portfolios")
+    if not portfolios:
+        print("no portfolios")
+    for portfolio in portfolios:
+        custodian = "" if portfolio["custodian"] is None else f", at {portfolio['custodian']}"
+        print(f"portfolio {portfolio['id']}: {portfolio['name']} ({portfolio['kind']}){custodian}")
 
 
 def cmd_portfolio_export(endpoint: Endpoint, portfolio_id: int, out: Path | None) -> None:
@@ -1051,7 +1061,7 @@ def _parser() -> argparse.ArgumentParser:
         "local instance's admin token, else what `wgl login` stored for the URL)",
     )
     portfolio = commands.add_parser(
-        "portfolio", help="create, export or import a portfolio on a server"
+        "portfolio", help="create, list, export or import portfolios on a server"
     )
     portfolio_actions = portfolio.add_subparsers(dest="action", required=True)
     create = portfolio_actions.add_parser(
@@ -1062,6 +1072,7 @@ def _parser() -> argparse.ArgumentParser:
         "--kind", choices=[k.value for k in PortfolioKind], default=PortfolioKind.REAL.value
     )
     create.add_argument("--custodian", help="who holds the assets, such as an exchange")
+    portfolio_actions.add_parser("list", parents=[server], help="list the portfolios you own")
     export = portfolio_actions.add_parser(
         "export", parents=[server], help="write a portfolio you own as portable JSON"
     )
@@ -1137,6 +1148,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 endpoint = resolve_endpoint(data_dir, args.url, args.token)
                 if args.action == "create":
                     cmd_portfolio_create(endpoint, args.name, args.kind, args.custodian)
+                elif args.action == "list":
+                    cmd_portfolio_list(endpoint)
                 elif args.action == "export":
                     out = None if args.out is None else args.out.expanduser().absolute()
                     cmd_portfolio_export(endpoint, args.portfolio_id, out)

@@ -311,6 +311,21 @@ async def test_voiding_twice_is_an_error_and_keeps_the_first_void(ns: Namespace,
         assert store.trades_of(portfolio.id) == [voided]
 
 
+def listed(ns: Namespace, caller: Caller) -> list[Any]:
+    with acting_as(caller):
+        return ns.get("data:list_portfolios")()
+
+
+async def test_a_user_lists_only_their_own_portfolios_by_name(ns: Namespace):
+    assert listed(ns, ALICE) == []
+    side = create(ns, ALICE, name="side", kind="paper")
+    main = create(ns, ALICE, custodian="Kraken")
+    bobs = create(ns, BOB)
+
+    assert listed(ns, ALICE) == [main, side]
+    assert listed(ns, BOB) == [bobs]
+
+
 def export(ns: Namespace, caller: Caller, portfolio_id: int) -> Any:
     with acting_as(caller):
         return ns.get("data:export_portfolio")(portfolio_id=portfolio_id)
@@ -425,6 +440,8 @@ class TestOverHttp(tornado.testing.AsyncHTTPTestCase):
             )
             exported = self.rpc(token, "cointoss.data:export_portfolio", portfolio_id=created["id"])
             assert exported["error"]["code"] == -32003
+            listed = self.rpc(token, "cointoss.data:list_portfolios")
+            assert listed["error"]["code"] == -32003
             imported = self.rpc(token, "cointoss.data:import_portfolio", portable=EMPTY)
             assert imported["error"]["code"] == -32003
             assert self.rpc(token, "cointoss.data:universes")["result"] == []
@@ -438,6 +455,8 @@ class TestOverHttp(tornado.testing.AsyncHTTPTestCase):
         assert missing["error"]["code"] == NotFound.code
         theirs = self.rpc(admin, "cointoss.data:export_portfolio", portfolio_id=created["id"])
         assert theirs["error"]["code"] == NotFound.code
+        assert self.rpc(admin, "cointoss.data:list_portfolios")["result"] == []
+        assert self.rpc(trader, "cointoss.data:list_portfolios")["result"] == [created]
         exported = self.rpc(trader, "cointoss.data:export_portfolio", portfolio_id=created["id"])
         assert exported["result"] == {
             "cointoss_portfolio_version": 1,

@@ -38,8 +38,9 @@ industry lists, resolves their tickers through OpenFIGI and fetches the stocks' 
 it fetches outside the sweep lock and takes it for its writes, since its OpenFIGI calls are
 paced to minutes on a first run.
 
-The portfolio writes, `create_portfolio`, `add_trade`, `void_trade` and `import_portfolio`, and
-`export_portfolio`, which hands over a whole Portfolio, are `api` nodes too, but declare the
+The portfolio writes, `create_portfolio`, `add_trade`, `void_trade` and `import_portfolio`,
+`export_portfolio`, which hands over a whole Portfolio, and `list_portfolios`, are `api` nodes
+too, but declare the
 Required Action `WRITE_ACTION`, `write` (woodglue ADR 0005). woodglue runs them over JSON-RPC
 only for a Grant of `write` on the namespace, which no `call` Grant reaches, wildcards such as
 `call *` included; the explorer's Grant and a reader's Role are `call cointoss`. The `portfolio`
@@ -49,7 +50,8 @@ runs, which a JSON-RPC client receives as -32003. woodglue checks only requests 
 node called in process, as the tests do, runs for any Caller.
 
 The caller is the owner: `create_portfolio` and `import_portfolio` record the Caller's User id,
-and `add_trade`, `void_trade` and `export_portfolio` act only on that User's Portfolios. Another
+and `add_trade`, `void_trade`, `export_portfolio` and `list_portfolios` act only on that User's
+Portfolios. Another
 User's Portfolio or Trade is reported exactly as a missing one is, `NotFound`, so ids do not
 reveal what others hold. With auth disabled every request is woodglue's anonymous Caller, and
 owns as `anonymous`.
@@ -810,6 +812,13 @@ class CointossApp(NamespaceFragment):
             if trade is None or not _owns(store, owner, trade.portfolio_id):
                 raise NotFound(f"no trade {trade_id} of yours")
             return store.void_trade(trade_id, at=as_utc(utcnow()))
+
+    @nsnode(tags=["api"], requires=WRITE_ACTION)
+    def list_portfolios(self) -> list[Portfolio]:
+        """The caller's own Portfolios, by name. Behind the same Grant as the writes."""
+        owner = _writer()
+        with self._store() as store:
+            return store.portfolios_of(owner)
 
     @nsnode(tags=["api"], requires=WRITE_ACTION)
     def export_portfolio(self, portfolio_id: int) -> PortablePortfolio:

@@ -155,6 +155,19 @@ def test_create_trade_and_void_against_the_local_instance(
         assert "crypto.native.neo" in store.require_universe(PORTFOLIO_HELD).parameters.inclusions
 
 
+def test_list_prints_each_portfolio_you_own(home: Path, capsys: pytest.CaptureFixture[str]):
+    with serving(home):
+        assert run(capsys, home, "portfolio", "list") == (0, "no portfolios\n")
+        assert run(capsys, home, "portfolio", "create", "main", "--custodian", "Kraken")[0] == 0
+        assert run(capsys, home, "portfolio", "create", "side", "--kind", "paper")[0] == 0
+
+        code, out = run(capsys, home, "portfolio", "list")
+        assert (code, out) == (
+            0,
+            "portfolio 1: main (real), at Kraken\nportfolio 2: side (paper)\n",
+        )
+
+
 def test_export_writes_the_portfolio_as_json_to_stdout_or_a_file(
     home: Path, capsys: pytest.CaptureFixture[str]
 ):

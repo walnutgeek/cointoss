@@ -87,6 +87,7 @@ READ_NODES = {
 }
 WRITE_NODES = {
     "create_portfolio",
+    "list_portfolios",
     "add_trade",
     "void_trade",
     "export_portfolio",
