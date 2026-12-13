@@ -71,6 +71,9 @@ other than its creator's; the store's WAL journal lets these short readers run b
 writes; and nothing is left holding a transaction or a replaced file. Opening costs the schema
 and version check, a few small queries, which a local API at human rates does not notice.
 
+`search` (`cointoss.search`) is a read too, though it asks Yahoo and CoinGecko: it lists
+Instrument Candidates and never pins one, so the explorer's Delegated Token may call it.
+
 A read never creates anything: against a data directory with no `cointoss.db` it raises
 `NotInitialized`, naming `cointoss init`. Only `init` and the sweep create the store.
 
@@ -142,6 +145,9 @@ from cointoss.portfolio import (
     check_quantity,
 )
 from cointoss.prices import Bar, as_utc
+from cointoss.search import DEFAULT_LIMIT as SEARCH_LIMIT
+from cointoss.search import InstrumentCandidate
+from cointoss.search import search as run_search
 from cointoss.series import NotYetStarted
 from cointoss.stocks import StockSweepReport, sweep_stocks
 from cointoss.store import (
@@ -727,6 +733,24 @@ class CointossApp(NamespaceFragment):
                     f"{dataset}: {exc.count} rows match, over the cap of {exc.limit}; "
                     "narrow the range, the instruments or the universe"
                 ) from None
+
+    @nsnode(tags=["api"])
+    async def search(
+        self, query: str, source: str | None = None, limit: int = SEARCH_LIMIT
+    ) -> list[InstrumentCandidate]:
+        """Instrument Candidates for `query`: stored Instruments first, then Yahoo's, then coins.
+
+        A read: nothing is pinned or minted and no FIGI call is made (`cointoss.search`).
+        `source`, `yahoo` or `coingecko`, keeps only candidates there; `limit` caps each
+        source's candidates.
+        """
+        if not query.strip():
+            raise BadRequest("query: search needs something to look for")
+        if limit < 1:
+            raise BadRequest(f"limit must be at least 1, got {limit}")
+        at = None if source is None else _choice(Source, source, "source")
+        with self._store() as store:
+            return await run_search(store, query, today=utc_today(), source=at, limit=limit)
 
     @nsnode(tags=["api"], requires=WRITE_ACTION)
     def create_portfolio(

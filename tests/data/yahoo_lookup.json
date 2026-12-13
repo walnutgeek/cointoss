@@ -1,0 +1,359 @@
+{
+ "recorded": "2026-12-13",
+ "queries": {
+  "NVDA": [
+   {
+    "symbol": "NVDA",
+    "exchange": "NMS",
+    "quoteType": "equity",
+    "shortName": "NVIDIA Corporation",
+    "rank": 1175843
+   },
+   {
+    "symbol": "NVDL",
+    "exchange": "NGM",
+    "quoteType": "etf",
+    "shortName": "GraniteShares 2x Long NVDA Dail",
+    "rank": 32272
+   },
+   {
+    "symbol": "NVD",
+    "exchange": "NGM",
+    "quoteType": "etf",
+    "shortName": "GraniteShares 2x Short NVDA Dai",
+    "rank": 22957
+   },
+   {
+    "symbol": "NVDA.TO",
+    "exchange": "TOR",
+    "quoteType": "equity",
+    "shortName": "NVIDIA CDR (CAD HEDGED)",
+    "rank": 21855
+   },
+   {
+    "symbol": "NVDY",
+    "exchange": "PCX",
+    "quoteType": "etf",
+    "shortName": "YieldMax NVDA Option Income Str",
+    "rank": 21680
+   },
+   {
+    "symbol": "NVDU",
+    "exchange": "NGM",
+    "quoteType": "etf",
+    "shortName": "Direxion Daily NVDA Bull 2X ETF",
+    "rank": 21188
+   },
+   {
+    "symbol": "NVDG",
+    "exchange": "NGM",
+    "quoteType": "etf",
+    "shortName": "Leverage Shares 2X Long NVDA Da",
+    "rank": 20787
+   },
+   {
+    "symbol": "NVII",
+    "exchange": "BTS",
+    "quoteType": "etf",
+    "shortName": "REX NVDA Growth & Income ETF",
+    "rank": 20365
+   },
+   {
+    "symbol": "NVDA.NE",
+    "exchange": "NEO",
+    "quoteType": "equity",
+    "shortName": "NVIDIA CDR (CAD HEDGED)",
+    "rank": 20215
+   },
+   {
+    "symbol": "NVDS",
+    "exchange": "NGM",
+    "quoteType": "etf",
+    "shortName": "Tradr 1.5X Short NVDA Daily ETF",
+    "rank": 20215
+   },
+   {
+    "symbol": "NVDW",
+    "exchange": "BTS",
+    "quoteType": "etf",
+    "shortName": "Roundhill NVDA WeeklyPay ETF",
+    "rank": 20193
+   },
+   {
+    "symbol": "YNVD.NE",
+    "exchange": "NEO",
+    "quoteType": "etf",
+    "shortName": "NVIDIA (NVDA) YIELD SHARES PURP",
+    "rank": 20186
+   },
+   {
+    "symbol": "NVDD",
+    "exchange": "NGM",
+    "quoteType": "etf",
+    "shortName": "Direxion Daily NVDA Bear 1X ETF",
+    "rank": 20162
+   },
+   {
+    "symbol": "NVDB",
+    "exchange": "PCX",
+    "quoteType": "etf",
+    "shortName": "ProShares Ultra NVDA",
+    "rank": 20137
+   },
+   {
+    "symbol": "NVDAX-USD",
+    "exchange": "CCC",
+    "quoteType": "cryptocurrency",
+    "shortName": "NVIDIA tokenized stock (xStock) USD",
+    "rank": 20126
+   },
+   {
+    "symbol": "DIPS",
+    "exchange": "PCX",
+    "quoteType": "etf",
+    "shortName": "YieldMax Short NVDA Option Inco",
+    "rank": 20116
+   },
+   {
+    "symbol": "NVDA.MX",
+    "exchange": "MEX",
+    "quoteType": "equity",
+    "shortName": "NVIDIA CORP",
+    "rank": 20103
+   },
+   {
+    "symbol": "NVDA.BA",
+    "exchange": "BUE",
+    "quoteType": "equity",
+    "shortName": "NVIDIA CORP CEDEAR EACH 24 REP ",
+    "rank": 20072
+   },
+   {
+    "symbol": "NVIA.NE",
+    "exchange": "NEO",
+    "quoteType": "equity",
+    "shortName": null,
+    "rank": 20058
+   },
+   {
+    "symbol": "NVDD.TO",
+    "exchange": "TOR",
+    "quoteType": "etf",
+    "shortName": "SAVVYSHORT -2X NVDA ETF",
+    "rank": 20050
+   },
+   {
+    "symbol": "XVNV",
+    "exchange": "BTS",
+    "quoteType": "etf",
+    "shortName": "FT Vest NVDA & Target Income ET",
+    "rank": 20047
+   },
+   {
+    "symbol": "NVDI.L",
+    "exchange": "LSE",
+    "quoteType": "etf",
+    "shortName": "LEVERAGE SHARES PUBLIC LIMITED ",
+    "rank": 20046
+   },
+   {
+    "symbol": "NVYY",
+    "exchange": "NGM",
+    "quoteType": "etf",
+    "shortName": "GraniteShares YieldBOOST NVDA E",
+    "rank": 20040
+   },
+   {
+    "symbol": "NVDU.TO",
+    "exchange": "TOR",
+    "quoteType": "etf",
+    "shortName": "SAVVYLONG 2X NVDA ETF",
+    "rank": 20036
+   },
+   {
+    "symbol": "NVDA.SN",
+    "exchange": "SGO",
+    "quoteType": "equity",
+    "shortName": "NVIDIA CORP.",
+    "rank": 20033
+   }
+  ],
+  "bitcoin": [
+   {
+    "symbol": "BTC-USD",
+    "exchange": "CCC",
+    "quoteType": "cryptocurrency",
+    "shortName": "Bitcoin USD",
+    "rank": 326490
+   },
+   {
+    "symbol": "BTCC-B.TO",
+    "exchange": "TOR",
+    "quoteType": "equity",
+    "shortName": null,
+    "rank": 90588
+   },
+   {
+    "symbol": "IBIT",
+    "exchange": "NGM",
+    "quoteType": "etf",
+    "shortName": "iShares Bitcoin Trust ETF",
+    "rank": 39129
+   },
+   {
+    "symbol": "BTCC-U.TO",
+    "exchange": "TOR",
+    "quoteType": "equity",
+    "shortName": null,
+    "rank": 37043
+   },
+   {
+    "symbol": "BTC=F",
+    "exchange": "CME",
+    "quoteType": "future",
+    "shortName": "Bitcoin Futures,Dec-2026",
+    "rank": 30884
+   },
+   {
+    "symbol": "MBT=F",
+    "exchange": "CME",
+    "quoteType": "future",
+    "shortName": "Micro Bitcoin Futures,Dec-2026",
+    "rank": 30058
+   },
+   {
+    "symbol": "QBTC=F",
+    "exchange": "CME",
+    "quoteType": "future",
+    "shortName": "Spot-Equivalent Priced Bitcoin ",
+    "rank": 30011
+   },
+   {
+    "symbol": "EBM=F",
+    "exchange": "CME",
+    "quoteType": "future",
+    "shortName": "Micro Bitcoin Euro Futures,Dec-",
+    "rank": 30001
+   },
+   {
+    "symbol": "EBIT.TO",
+    "exchange": "TOR",
+    "quoteType": "equity",
+    "shortName": null,
+    "rank": 26352
+   },
+   {
+    "symbol": "^SPBTC",
+    "exchange": "SNP",
+    "quoteType": "index",
+    "shortName": "S&P Bitcoin Index (USD)",
+    "rank": 25262
+   },
+   {
+    "symbol": "FBTC",
+    "exchange": "BTS",
+    "quoteType": "etf",
+    "shortName": "Fidelity Wise Origin Bitcoin Fu",
+    "rank": 23480
+   },
+   {
+    "symbol": "ABTC",
+    "exchange": "NCM",
+    "quoteType": "equity",
+    "shortName": "American Bitcoin Corp.",
+    "rank": 22745
+   },
+   {
+    "symbol": "EBIT-U.TO",
+    "exchange": "TOR",
+    "quoteType": "equity",
+    "shortName": null,
+    "rank": 22198
+   },
+   {
+    "symbol": "BITX",
+    "exchange": "BTS",
+    "quoteType": "etf",
+    "shortName": "2x Bitcoin ETF",
+    "rank": 22151
+   },
+   {
+    "symbol": "GBTC",
+    "exchange": "PCX",
+    "quoteType": "etf",
+    "shortName": "Grayscale Bitcoin Trust (BTC)",
+    "rank": 21972
+   },
+   {
+    "symbol": "BTCC.TO",
+    "exchange": "TOR",
+    "quoteType": "equity",
+    "shortName": null,
+    "rank": 21957
+   },
+   {
+    "symbol": "BTCX-B.TO",
+    "exchange": "TOR",
+    "quoteType": "equity",
+    "shortName": null,
+    "rank": 21799
+   },
+   {
+    "symbol": "BTCI",
+    "exchange": "BTS",
+    "quoteType": "etf",
+    "shortName": "NEOS Bitcoin High Income ETF",
+    "rank": 21795
+   },
+   {
+    "symbol": "BTC-EUR",
+    "exchange": "CCC",
+    "quoteType": "cryptocurrency",
+    "shortName": "Bitcoin EUR",
+    "rank": 21783
+   },
+   {
+    "symbol": "BITO",
+    "exchange": "PCX",
+    "quoteType": "etf",
+    "shortName": "ProShares Bitcoin ETF",
+    "rank": 21623
+   },
+   {
+    "symbol": "SBIT",
+    "exchange": "PCX",
+    "quoteType": "etf",
+    "shortName": "ProShares UltraShort Bitcoin ET",
+    "rank": 21212
+   },
+   {
+    "symbol": "BITU",
+    "exchange": "PCX",
+    "quoteType": "etf",
+    "shortName": "ProShares Ultra Bitcoin ETF",
+    "rank": 21174
+   },
+   {
+    "symbol": "BITI",
+    "exchange": "PCX",
+    "quoteType": "etf",
+    "shortName": "ProShares Short Bitcoin ETF",
+    "rank": 20918
+   },
+   {
+    "symbol": "BTC-JPY",
+    "exchange": "CCC",
+    "quoteType": "cryptocurrency",
+    "shortName": "Bitcoin JPY",
+    "rank": 20907
+   },
+   {
+    "symbol": "BTC-CAD",
+    "exchange": "CCC",
+    "quoteType": "cryptocurrency",
+    "shortName": "Bitcoin CAD",
+    "rank": 20865
+   }
+  ]
+ }
+}
