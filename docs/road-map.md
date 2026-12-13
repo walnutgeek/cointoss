@@ -4,11 +4,11 @@ Where cointoss is, where it is going, and what has to be decided before it gets 
 as directions change. Decisions that survive belong in `docs/adr/`; vocabulary belongs in
 `CONTEXT.md`. This file holds the parts that are still moving.
 
-Last updated: 2026-11-28, at `61ab18a`.
+Last updated: 2026-12-13, at `99a275e`.
 
 ## Where we are
 
-Eleven ADRs. 711 tests, lint clean. Released as v0.0.1 and v0.0.2 on PyPI. The persistence layer
+Eleven ADRs. 728 tests, lint clean. Released as v0.0.1 and v0.0.2 on PyPI. The persistence layer
 (issue #5, ADR-0007, 0008 and 0009) is built: identity, Universe Definitions, membership intervals,
 Evaluation Runs, matrix entries and price history all persist, and every read folds supersession.
 
@@ -43,8 +43,9 @@ whose bearer token `cointoss token` prints; no Identity Provider is configured y
 | `cointoss.backfill` | History backfill (#26): every coin ever a member gets a bar for each date with no stored one, from CoinGecko `market_chart` (90 to 365 days) and, for a coin whose Yahoo pair (a hand-kept ticker, `{SYMBOL}-USD`, or a suffixed ticker Yahoo search lists, #36) agrees with CoinGecko within 3% in median over 30 sessions, from Yahoo `period="max"` before today UTC. An accepted pair is a Yahoo External Reference and Ticker History; nothing stored is overwritten. ADR-0009. Then stock bars, through `cointoss.stock_bars` (#40). |
 | `cointoss.stocks` | The stock sweep (#39): Yahoo's industry lists into `yahoo-industries` membership, once per US session. Tickers pinned by Ticker History at `yahoo`, else through one batched FIGI call minting `stock.us.*`; then every unresolved stock's FIGI attempt retried. A golden FIGI file of 19 tricky tickers replays offline. Each stock's Yahoo sector and industry into the `yahoo-industry` Exposure Series, appended only on change (#42). Then the stocks' bars (`cointoss.stock_bars`). |
 | `cointoss.stock_bars` | Stock bars (#40): Yahoo `period="max"` for a stock with no bar, else a ten-day window reaching back to its latest bar, writing the sessions not stored; a new split or dividend in the window re-fetches and overwrites the whole history. Current members and standing Inclusions of every universe (#41), and former members with a bar in the last 30 days. Batched `yf.download`, run by the stock sweep and by `backfill`. |
+| `cointoss.search` | Instrument Candidates for a query (#48): stored Instruments by Ticker History symbol or name, folded to the Survivor, then Yahoo `lookup`, then CoinGecko's coin list (kept in process for six hours), each marked with its Instrument, `has_bars` and `first_bar` when stored. A read: pins nothing, no FIGI call. `limit` caps each source. |
 | `cointoss.config` | Universe Declarations in config, reconciled into stored Universe Definitions (#20). `Settings`: the data directory (`--data-dir`, `COINTOSS_HOME`, `~/.local/share/cointoss`), its `cointoss.db` and optional `cointoss.yaml` with `top_n` and `bar_window_hours` (#21). |
-| `cointoss.app` | The `CointossApp` namespace fragment (#21): a `sweep` node on a daily cron trigger, idempotent within a UTC day and serialised by a lock file, a `backfill` node on its own daily trigger an hour later, taking the lock for each write, a `stock_sweep` node on a weekday trigger after the US close (#39), and read nodes `members`, `changes`, `bars`, `universes_of`, `runs`, `universes` served over woodglue JSON-RPC. Portfolio writes `create_portfolio`, `add_trade`, `void_trade` behind the `portfolio` Role's `call cointoss.portfolio` Grant, owner-only, a traded Instrument held in `portfolio-held` (#33), and `list_portfolios`, `export_portfolio` (#46) and `import_portfolio` (#47) behind the same Grant. Import resolves each Trade's Instrument by the file's Id, else its symbol on the trade date, else pins or mints it as `add_trade` does, reports each Id it remapped, and creates nothing if any Trade names no Instrument. |
+| `cointoss.app` | The `CointossApp` namespace fragment (#21): a `sweep` node on a daily cron trigger, idempotent within a UTC day and serialised by a lock file, a `backfill` node on its own daily trigger an hour later, taking the lock for each write, a `stock_sweep` node on a weekday trigger after the US close (#39), and read nodes `members`, `changes`, `bars`, `universes_of`, `runs`, `universes` and `search` (#48, `cointoss.search`) served over woodglue JSON-RPC. Portfolio writes `create_portfolio`, `add_trade`, `void_trade` behind the `portfolio` Role's `call cointoss.portfolio` Grant, owner-only, a traded Instrument held in `portfolio-held` (#33), and `list_portfolios`, `export_portfolio` (#46) and `import_portfolio` (#47) behind the same Grant. Import resolves each Trade's Instrument by the file's Id, else its symbol on the trade date, else pins or mints it as `add_trade` does, reports each Id it remapped, and creates nothing if any Trade names no Instrument. |
 | `cointoss.cli` | The `cointoss` command (#22): `init` writes `cointoss.yaml`, `woodglue.yaml` and the store, idempotently, and with `--systemd` the `systemd --user` unit; `sweep` runs today's sweep through the fragment's node, with no date to choose; `backfill [--days N]` runs the backfill node; `sweep-stocks [--force]` runs the stock sweep, and `init` reports a missing stock trigger (#39); `status` and `token`. `init --unit`, `--port` and `--schedule` let instances run side by side (#23). `portfolio create`, `trade add` and `trade void` call the portfolio writes over JSON-RPC with a bearer token, against the local instance or any `--url` (#33); `portfolio list` prints the Portfolios the token's User owns; `portfolio export [--out PATH]` writes a Portable Portfolio as JSON (#46), and `portfolio import PATH [--name N]` reads one, from stdin for `-`, into a new Portfolio, listing each Id remapping (#47). |
 
 ### Not built
@@ -200,8 +201,9 @@ early, because accumulated history is the one thing that cannot be produced late
    a generic typed `call`, and example notebooks show what it is for. Workflow logic such as
    reconstructing trades from a holdings CSV stays in the notebook; cointoss adds only
    primitives it cannot do client-side. In order:
-   1. **`search` (#48).** Instrument Candidates from stored Instruments, Yahoo `lookup` and
-      CoinGecko's coin list. A read: pins nothing, no FIGI call.
+   1. **`search` (#48).** Done. Instrument Candidates from stored Instruments, Yahoo `lookup`
+      and CoinGecko's coin list. A read: pins nothing, no FIGI call. `limit` caps each source's
+      candidates, so a long Yahoo answer cannot crowd out the coins.
    2. **`ensure_history` (#49).** Pins an Instrument as `add_trade` does and fills its missing
       bars now, behind `write`, without holding it in `portfolio-held`.
    3. **`Client.call` (#50).** Pydantic models in and out. The generic parts are woodglue's:

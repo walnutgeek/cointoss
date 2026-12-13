@@ -1,0 +1,3 @@
+# cointoss.search
+
+::: cointoss.search

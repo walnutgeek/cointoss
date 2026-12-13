@@ -109,6 +109,10 @@ The other methods are `cointoss.data:members` (`universe`, `date`), `changes` (`
 cannot answer is a JSON-RPC error: `-32001` for an unknown universe or Instrument, or a date
 with nothing stored; `-32002` before `init`; `-32602` for a malformed parameter.
 
+`cointoss.data:search` (`query`, `source`, `limit`) lists Instrument Candidates: stored
+Instruments first, then Yahoo's lookup, then CoinGecko's coin list, each marked with its
+`instrument_id`, `has_bars` and `first_bar` when stored here. It stores nothing.
+
 For exploring, `cointoss.data:datasets` lists the Datasets -- `instruments`, `industries`,
 `bars`, `returns`, `membership`, `changes`, `runs`, and `trades`, `positions` and
 `portfolio_value`, which hold only the caller's own Portfolios -- each with its typed columns

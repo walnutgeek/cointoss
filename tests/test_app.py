@@ -84,6 +84,7 @@ READ_NODES = {
     "universes",
     "datasets",
     "frame",
+    "search",
 }
 WRITE_NODES = {
     "create_portfolio",

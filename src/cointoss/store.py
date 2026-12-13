@@ -1133,6 +1133,43 @@ class Store:
             raise AmbiguousSymbol(f"{symbol} at {source} on {as_of}: {sorted(found)}")
         return next(iter(found))
 
+    def instruments_matching(self, query: str) -> list[InstrumentId]:
+        """Survivors of the Instruments a search `query` names, for `cointoss.search`.
+
+        First those whose Ticker History held `query` as a symbol at any source on any date,
+        then those whose name contains it, ignoring case; each in mint order, and once.
+        """
+        cursor = self.conn.cursor()
+        execute_sql(
+            cursor,
+            "SELECT i.instrument_id FROM TickerRecord t "
+            "JOIN Instrument i ON i.instrument_row_id = t.instrument "
+            "WHERE t.symbol = ? ORDER BY i.mint_seq",
+            [normalize_symbol(query)],
+        )
+        by_symbol = [InstrumentId(row[0]) for row in cursor.fetchall()]
+        execute_sql(
+            cursor,
+            "SELECT instrument_id FROM Instrument "
+            "WHERE instr(lower(name), lower(?)) > 0 ORDER BY mint_seq",
+            [query.strip()],
+        )
+        by_name = [InstrumentId(row[0]) for row in cursor.fetchall()]
+        return list(dict.fromkeys(self._survivor_id(i) for i in by_symbol + by_name))
+
+    def instrument_by_provider_id(self, source: Source, value: str) -> InstrumentId | None:
+        """The survivor carrying `source`'s provider id `value`, if exactly one does."""
+        cursor = self.conn.cursor()
+        execute_sql(
+            cursor,
+            "SELECT i.instrument_id FROM InstrumentReference r "
+            "JOIN Instrument i ON i.instrument_row_id = r.instrument "
+            "WHERE r.kind = ? AND r.qualifier = ? AND r.value = ?",
+            [ReferenceKind.PROVIDER_ID.value, source.value, value.strip()],
+        )
+        found = {self._survivor_id(InstrumentId(row[0])) for row in cursor.fetchall()}
+        return next(iter(found)) if len(found) == 1 else None
+
     def _instrument_row(self, instrument_id: InstrumentId | str) -> InstrumentRow | None:
         return InstrumentRow.load_by_ak(self.conn, instrument_id=str(instrument_id))
 
@@ -2035,6 +2072,29 @@ class Store:
             (source.value,),
         )
         return {InstrumentId(i): date.fromisoformat(d) for i, d in cursor.fetchall()}
+
+    def first_bar_date(self, instrument_id: InstrumentId | str) -> date | None:
+        """The first session `bars_for` would return a bar for; None with no bar.
+
+        Folded as `bars_for` is, over the survivor's Price Sources, dated by Session Offset.
+        """
+        asked = self._require_instrument(instrument_id)
+        survivor = self._require_instrument(self._survivor_id(InstrumentId(asked.instrument_id)))
+        family = self._family(InstrumentId(survivor.instrument_id))
+        preference = {Source(s) for s in survivor.price_sources.split(",")}
+        cursor = self.conn.cursor()
+        execute_sql(
+            cursor,
+            f"SELECT source, MIN(bar_date) FROM Bar WHERE instrument IN ({_marks(len(family))}) "
+            "GROUP BY source",
+            list(family),
+        )
+        sessions = [
+            Source(s).session_of(date.fromisoformat(d))
+            for s, d in cursor.fetchall()
+            if Source(s) in preference
+        ]
+        return min(sessions, default=None)
 
     def latest_bar_date(self) -> date | None:
         """The latest date any bar is stored for, from any source; None before the first."""

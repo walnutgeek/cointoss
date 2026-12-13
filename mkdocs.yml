@@ -123,6 +123,7 @@ nav:
       - Serving:
           - cointoss.config: reference/config.md
           - cointoss.app: reference/app.md
+          - cointoss.search: reference/search.md
           - cointoss.datasets: reference/datasets.md
           - cointoss.explorer: reference/explorer.md
           - cointoss.client: reference/client.md
