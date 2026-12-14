@@ -96,19 +96,21 @@ from contextlib import contextmanager
 from importlib.resources import files
 from pathlib import Path
 from string import Template
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, TypeVar
 
 import yaml
 from croniter import CroniterError, croniter
 from lythonic.compose.engine import resolve_file
 from pydantic import ValidationError
+from pydantic_core import to_jsonable_python
 from ruamel.yaml import YAMLError as WoodglueYAMLError
 from tornado.httpclient import HTTPClientError
 from woodglue.access import ADMIN_ROLE, Action, allows
 from woodglue.auth_store import AuthStore
-from woodglue.client import WoodglueClient, WoodglueRpcError
+from woodglue.client import WoodglueClient
 from woodglue.config import CONFIG_FILENAME as WOODGLUE_CONFIG
 from woodglue.config import WoodglueConfig, is_package_ref, load_config, package_path
+from woodglue.rpc_errors import WoodglueRpcError
 
 from cointoss.app import (
     BACKFILL_NODE,
@@ -123,6 +125,7 @@ from cointoss.app import (
     STOCK_SWEEP_TRIGGER,
     SWEEP_TRIGGER,
     CointossApp,
+    ImportOutcome,
     NotInitialized,
     SweepInProgress,
     fragment_entry,
@@ -144,7 +147,8 @@ from cointoss.config import (
 from cointoss.instrument import Source
 from cointoss.notebook import NOTEBOOK_UI, jupyterlab_installed
 from cointoss.notebook import ui_entry as notebook_ui_entry
-from cointoss.portfolio import PORTFOLIO_HELD, PortfolioKind, TradeKind
+from cointoss.portable import PortablePortfolio
+from cointoss.portfolio import PORTFOLIO_HELD, Portfolio, PortfolioKind, Trade, TradeKind
 from cointoss.prices import as_utc
 from cointoss.sources.coingecko import MARKET_CHART_MAX_DAYS
 from cointoss.stock_bars import StockBarsReport
@@ -153,6 +157,8 @@ from cointoss.store import Store, UnknownUniverse
 from cointoss.universe import UniverseError
 
 __all__ = ["CliError", "Endpoint", "main", "render_unit", "resolve_endpoint", "user_unit_dir"]
+
+R = TypeVar("R")
 
 UNIT_TEMPLATE = "cointoss.service"
 DEFAULT_UNIT = "cointoss"
@@ -875,14 +881,17 @@ def resolve_endpoint(data_dir: Path, url: str | None, token: str | None) -> Endp
     return Endpoint(f"http://{host}:{config.port}", token)
 
 
-def _call(endpoint: Endpoint, method: str, **params: Any) -> Any:
-    """Call one of the fragment's JSON-RPC methods; a failure of any kind is a `CliError`."""
+def _call(endpoint: Endpoint, method: str, returns: type[R], **params: Any) -> R:
+    """Call one of the fragment's JSON-RPC methods; a failure of any kind is a `CliError`.
 
-    async def call() -> Any:
+    The result is validated as `returns`, given explicitly so no OpenAPI spec is fetched.
+    """
+
+    async def call() -> R:
         # Built inside the loop `asyncio.run` makes: tornado binds a client to its loop.
         client = WoodglueClient(endpoint.url, token=endpoint.token)
         sent = {name: value for name, value in params.items() if value is not None}
-        return await client.call(f"{NAMESPACE}.data:{method}", **sent)
+        return await client.call(f"{NAMESPACE}.data:{method}", return_type=returns, **sent)
 
     try:
         return asyncio.run(call())
@@ -894,25 +903,26 @@ def _call(endpoint: Endpoint, method: str, **params: Any) -> Any:
 
 
 def cmd_portfolio_create(endpoint: Endpoint, name: str, kind: str, custodian: str | None) -> None:
-    portfolio = _call(endpoint, "create_portfolio", name=name, kind=kind, custodian=custodian)
+    portfolio = _call(
+        endpoint, "create_portfolio", Portfolio, name=name, kind=kind, custodian=custodian
+    )
     print(
-        f"portfolio {portfolio['id']}: {portfolio['name']} ({portfolio['kind']}), "
-        f"owned by {portfolio['owner']}"
+        f"portfolio {portfolio.id}: {portfolio.name} ({portfolio.kind}), owned by {portfolio.owner}"
     )
 
 
 def cmd_portfolio_list(endpoint: Endpoint) -> None:
-    portfolios = _call(endpoint, "list_portfolios")
+    portfolios = _call(endpoint, "list_portfolios", list[Portfolio])
     if not portfolios:
         print("no portfolios")
     for portfolio in portfolios:
-        custodian = "" if portfolio["custodian"] is None else f", at {portfolio['custodian']}"
-        print(f"portfolio {portfolio['id']}: {portfolio['name']} ({portfolio['kind']}){custodian}")
+        custodian = "" if portfolio.custodian is None else f", at {portfolio.custodian}"
+        print(f"portfolio {portfolio.id}: {portfolio.name} ({portfolio.kind}){custodian}")
 
 
 def cmd_portfolio_export(endpoint: Endpoint, portfolio_id: int, out: Path | None) -> None:
-    portable = _call(endpoint, "export_portfolio", portfolio_id=portfolio_id)
-    text = json.dumps(portable, indent=2) + "\n"
+    portable = _call(endpoint, "export_portfolio", PortablePortfolio, portfolio_id=portfolio_id)
+    text = json.dumps(portable.model_dump(mode="json"), indent=2) + "\n"
     if out is None:
         sys.stdout.write(text)
         return
@@ -921,7 +931,7 @@ def cmd_portfolio_export(endpoint: Endpoint, portfolio_id: int, out: Path | None
         out.write_text(text)
     except OSError as exc:
         raise CliError(f"{out}: {exc.strerror or exc}") from None
-    count = len(portable["trades"])
+    count = len(portable.trades)
     print(f"portfolio {portfolio_id}: {count} trade{'' if count == 1 else 's'} written to {out}")
 
 
@@ -936,14 +946,14 @@ def cmd_portfolio_import(endpoint: Endpoint, path: Path | None, name: str | None
         portable = json.loads(text)
     except json.JSONDecodeError as exc:
         raise CliError(f"{where}: not JSON: {exc}") from None
-    outcome = _call(endpoint, "import_portfolio", portable=portable, name=name)
-    portfolio, count = outcome["portfolio"], len(outcome["trades"])
+    outcome = _call(endpoint, "import_portfolio", ImportOutcome, portable=portable, name=name)
+    portfolio, count = outcome.portfolio, len(outcome.trades)
     print(
-        f"portfolio {portfolio['id']}: {portfolio['name']} ({portfolio['kind']}), "
+        f"portfolio {portfolio.id}: {portfolio.name} ({portfolio.kind}), "
         f"{count} trade{'' if count == 1 else 's'} imported"
     )
-    for remapped in outcome["remapped"]:
-        print(f"  {remapped['file_id']} -> {remapped['target_id']}")
+    for remapped in outcome.remapped:
+        print(f"  {remapped.file_id} -> {remapped.target_id}")
 
 
 def cmd_trade_add(
@@ -962,6 +972,7 @@ def cmd_trade_add(
     trade = _call(
         endpoint,
         "add_trade",
+        Trade,
         portfolio_id=portfolio_id,
         instrument=instrument,
         quantity=quantity,
@@ -972,16 +983,16 @@ def cmd_trade_add(
         source=source,
         coingecko_id=coingecko_id,
     )
-    costed = "" if trade["cost"] is None else f", cost {trade['cost']:g} USD"
+    costed = "" if trade.cost is None else f", cost {trade.cost:g} USD"
     print(
-        f"trade {trade['id']}: {trade['quantity']:+g} {trade['instrument_id']} "
-        f"at {trade['traded_at']}{costed}"
+        f"trade {trade.id}: {trade.quantity:+g} {trade.instrument_id} "
+        f"at {to_jsonable_python(trade.traded_at)}{costed}"
     )
 
 
 def cmd_trade_void(endpoint: Endpoint, trade_id: int) -> None:
-    trade = _call(endpoint, "void_trade", trade_id=trade_id)
-    print(f"trade {trade['id']}: voided at {trade['voided_at']}")
+    trade = _call(endpoint, "void_trade", Trade, trade_id=trade_id)
+    print(f"trade {trade.id}: voided at {to_jsonable_python(trade.voided_at)}")
 
 
 def _parser() -> argparse.ArgumentParser:

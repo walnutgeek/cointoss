@@ -459,7 +459,7 @@ requires-dist = [
     { name = "ruamel-yaml", specifier = ">=0.18.17" },
     { name = "streamlit", marker = "extra == 'ui'", specifier = ">=1.40" },
     { name = "tornado", specifier = ">=6.6" },
-    { name = "woodglue", specifier = ">=0.0.11" },
+    { name = "woodglue", specifier = ">=0.0.12" },
     { name = "yfinance", specifier = ">=1.4.1" },
 ]
 provides-extras = ["notebook", "scripts", "ui"]
@@ -3798,7 +3798,7 @@ wheels = [
 
 [[package]]
 name = "woodglue"
-version = "0.0.11"
+version = "0.0.12"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cryptography" },
@@ -3809,9 +3809,9 @@ dependencies = [
     { name = "strif" },
     { name = "tornado" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/02/c4/019695bc462a8d9b7509429450740837cbf618264fcc3298820431727e95/woodglue-0.0.11.tar.gz", hash = "sha256:88b85e1b4fa3ca1388286c69670cdcc1a85b2f5434cb7da42cdfe97a276bf94d", size = 901404, upload-time = "2026-11-18T02:24:58.728Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/20/01/4ec4c584295441a183be5107c75644118655e5ed481e9fe5442231d7c548/woodglue-0.0.12.tar.gz", hash = "sha256:3e8a9ef1e9d38d67aab7f1c0bccaa7acffc077750cbb4a230e12064d408b3527", size = 919676, upload-time = "2026-12-14T00:47:10.882Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/49/3b/16e445fd5ba66940017495f9f3e78f546f1bd1206b455372b1359d10d0c4/woodglue-0.0.11-py3-none-any.whl", hash = "sha256:cb7d40eae9e7ee03204fb110420a548f1c6559aea3ddb25851cb099820eac8fa", size = 140669, upload-time = "2026-11-18T02:24:57.232Z" },
+    { url = "https://files.pythonhosted.org/packages/6f/21/e44f1e327526b6d7c3e6aa465e3d46517f892bb671d6a21a5f9b949ba066/woodglue-0.0.12-py3-none-any.whl", hash = "sha256:ff76da2ff7402dc92917579f68aba3e484461242c0011c0f92a9cb22ef0ac6d6", size = 150217, upload-time = "2026-12-14T00:47:09.376Z" },
 ]
 
 [[package]]

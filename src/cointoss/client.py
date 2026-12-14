@@ -78,7 +78,7 @@ class Client:
         """Every Dataset: its name, description, columns and params JSON Schema."""
 
         async def call(client: WoodglueClient) -> list[dict[str, Any]]:
-            return await client.call(f"{self.namespace}:datasets")
+            return await client.call(f"{self.namespace}:datasets", return_type=list[dict[str, Any]])
 
         return _run(call, self.endpoint)
 

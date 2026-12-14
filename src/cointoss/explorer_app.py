@@ -20,7 +20,8 @@ from typing import Any, Protocol, cast
 import pandas as pd
 import streamlit as st
 from tornado.httpclient import HTTPClientError
-from woodglue.client import WoodglueClient, WoodglueRpcError
+from woodglue.client import WoodglueClient
+from woodglue.rpc_errors import WoodglueRpcError
 from woodglue.ui_support import TOKEN_HEADER, ViewingUser, current_client, current_user
 
 from cointoss.datasets import DEFAULT_NAMESPACE, load
@@ -51,7 +52,7 @@ def _message(exc: Exception) -> str:
 
 
 class Client(Protocol):
-    async def call(self, method: str, /, **params: Any) -> Any: ...
+    async def call(self, method: str, /, *, return_type: Any = None, **params: Any) -> Any: ...
 
 
 ClientFactory = Callable[[], Client]
@@ -63,7 +64,8 @@ def _call(viewer: str, method: str, _client: ClientFactory) -> Any:
     del viewer  # Only part of the cache key.
 
     async def call() -> Any:
-        return await _client().call(f"{DEFAULT_NAMESPACE}:{method}")
+        # Raw JSON: an explicit `return_type` skips the OpenAPI spec and its typed models.
+        return await _client().call(f"{DEFAULT_NAMESPACE}:{method}", return_type=Any)
 
     return asyncio.run(call())
 

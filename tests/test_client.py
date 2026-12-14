@@ -19,7 +19,7 @@ from typing import Any, NamedTuple, cast
 import pandas as pd
 import pytest
 from woodglue.auth_store import ADMIN_USER_ID
-from woodglue.client import WoodglueRpcError
+from woodglue.rpc_errors import WoodglueRpcError
 
 from cointoss.app import PORTFOLIO_ROLE
 from cointoss.client import Client, datasets, frame

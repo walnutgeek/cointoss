@@ -32,8 +32,9 @@ from typing_extensions import override
 from woodglue.apps.rpc import _serialize_result  # pyright: ignore[reportPrivateUsage]
 from woodglue.apps.server import create_app
 from woodglue.cli import load_namespaces
-from woodglue.client import WoodglueClient, WoodglueRpcError
+from woodglue.client import WoodglueClient
 from woodglue.config import NamespaceEntry
+from woodglue.rpc_errors import WoodglueRpcError
 
 from cointoss.app import BadRequest, NotFound, fragment_entry
 from cointoss.datasets import (

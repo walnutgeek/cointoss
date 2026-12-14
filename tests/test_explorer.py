@@ -34,8 +34,9 @@ def explorer(data_dir: str, user_id: str) -> None:
     from pathlib import Path
 
     from lythonic.compose.namespace import Namespace
+    from pydantic import TypeAdapter
     from woodglue.apps.rpc import _serialize_result  # pyright: ignore[reportPrivateUsage]
-    from woodglue.client import WoodglueRpcError
+    from woodglue.rpc_errors import WoodglueRpcError
     from woodglue.ui_support import ViewingUser
 
     from cointoss.app import ApiError, fragment_entry
@@ -44,14 +45,19 @@ def explorer(data_dir: str, user_id: str) -> None:
     ns = Namespace.from_dict([fragment_entry(data_dir=Path(data_dir))])
 
     class FakeClient:
-        async def call(self, method: str, /, **params: object) -> object:
+        async def call(
+            self, method: str, /, *, return_type: object = None, **params: object
+        ) -> object:
             prefix, node = method.split(":")
             assert prefix == "cointoss.data"
             try:
                 result = ns.get(f"data:{node}")(**params)
             except ApiError as exc:
                 raise WoodglueRpcError(exc.code, str(exc)) from None
-            return json.loads(json.dumps(_serialize_result(result)))
+            raw: object = json.loads(json.dumps(_serialize_result(result)))
+            if return_type is None:
+                return raw
+            return TypeAdapter[object](return_type).validate_python(raw)
 
     render(ViewingUser(id=user_id, name="Ann", roles=("admin",)), "token", FakeClient)
 

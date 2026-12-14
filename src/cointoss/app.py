@@ -89,7 +89,9 @@ runs raises `SweepInProgress` at once and does nothing.
 A request the store cannot answer -- an unknown universe or Instrument, a date before a
 universe's first entry, a malformed date -- raises an `ApiError` carrying a JSON-RPC error code
 and a message naming what was not found. `ApiError` is a woodglue `RpcError`, so a JSON-RPC
-client receives that code and message, and woodglue logs it without a traceback.
+client receives that code and message, and woodglue logs it without a traceback. `NotFound`,
+`BadRequest`, `Unauthorized` and `Conflict` also subclass woodglue's standard classes
+(`woodglue.rpc_errors`), whose codes they carry, so a client raises them again typed.
 """
 
 from __future__ import annotations
@@ -109,9 +111,10 @@ from typing import IO, Any, ClassVar, TypeVar
 from lythonic.compose.namespace import NamespaceFragment, nsnode
 from lythonic.frame import FrameData
 from pydantic import BaseModel, ConfigDict, ValidationError
+from woodglue import rpc_errors
 from woodglue.access import ANONYMOUS, current_caller
-from woodglue.apps.rpc import RpcError
 from woodglue.mount import current_mount
+from woodglue.rpc_errors import RpcError
 
 from cointoss import ingest
 from cointoss.backfill import DEFAULT_DAYS as BACKFILL_DAYS
@@ -303,10 +306,10 @@ class ApiError(RpcError):
     code: int = -32000
 
 
-class NotFound(ApiError):
+class NotFound(ApiError, rpc_errors.NotFound):
     """The universe or Instrument named is not stored, or holds nothing on the date asked."""
 
-    code: int = -32001
+    code: int = rpc_errors.NOT_FOUND
 
 
 class NotInitialized(ApiError):
@@ -315,22 +318,22 @@ class NotInitialized(ApiError):
     code: int = -32002
 
 
-class BadRequest(ApiError):
+class BadRequest(ApiError, rpc_errors.InvalidParams):
     """A parameter is malformed: not an ISO date, a range ending before it starts."""
 
-    code: int = -32602
+    code: int = rpc_errors.INVALID_PARAMS
 
 
-class Unauthorized(ApiError):
+class Unauthorized(ApiError, rpc_errors.Unauthorized):
     """A write called in-process, with no Caller to own what it writes."""
 
-    code: int = -32000
+    code: int = rpc_errors.UNAUTHORIZED
 
 
-class Conflict(ApiError):
+class Conflict(ApiError, rpc_errors.Conflict):
     """The write contradicts what is stored: a Portfolio name taken, a Trade already voided."""
 
-    code: int = -32004
+    code: int = rpc_errors.CONFLICT
 
 
 class SweepInProgress(Exception):

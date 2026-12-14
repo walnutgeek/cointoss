@@ -821,21 +821,18 @@ async def load(
     `frame`. A `date` column becomes naive `datetime64` at midnight and a `datetime` column
     UTC-aware `datetime64`, so both chart and resample directly; a nullable `int` or `bool`
     column uses pandas' nullable dtype. `namespace` is the method prefix the fragment is
-    mounted under. A JSON-RPC error raises `woodglue.client.WoodglueRpcError`.
+    mounted under. A JSON-RPC error raises `woodglue.rpc_errors.WoodglueRpcError`.
 
     Needs pandas, from the `ui` extra.
     """
     import pandas as pd
 
-    described = await client.call(f"{namespace}:datasets")
-    types = {
-        c["name"]: ColumnType(c["type"])
-        for d in described
-        if d["name"] == name
-        for c in d["columns"]
-    }
-    frame = FrameData.model_validate(
-        await client.call(f"{namespace}:frame", dataset=name, params=params)
+    described: list[DatasetView] = await client.call(
+        f"{namespace}:datasets", return_type=list[DatasetView]
+    )
+    types = {c.name: c.type for d in described if d.name == name for c in d.columns}
+    frame: FrameData = await client.call(
+        f"{namespace}:frame", return_type=FrameData, dataset=name, params=params
     )
     df = frame.pd.frame()
     for column, type_ in types.items():

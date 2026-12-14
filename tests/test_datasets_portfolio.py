@@ -291,7 +291,9 @@ class TestExplorerReads(tornado.testing.AsyncHTTPTestCase):
     def chart(self, name: str) -> tuple[pd.DataFrame, pd.DataFrame]:
         """`portfolio_value` for days 3 to 5 as viewer `name` loads it, and the chart drawn."""
         client = self.explorer(name)
-        described = self.io_loop.run_sync(lambda: client.call("cointoss.data:datasets"))
+        described = self.io_loop.run_sync(
+            lambda: client.call("cointoss.data:datasets", return_type=list[dict[str, Any]])
+        )
         value = next(d for d in described if d["name"] == "portfolio_value")
         spec = chart_spec(value["columns"])
         assert spec is not None and (spec.time, spec.entity) == ("date", "portfolio")
