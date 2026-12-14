@@ -56,13 +56,14 @@ from cointoss.instrument import (
     Source,
     SupersessionCycle,
 )
-from cointoss.prices import Bar
+from cointoss.prices import Bar, CorporateAction, CorporateActionKind
 from cointoss.series import ExposureSemantics, ExposureSeries
 from cointoss.stocks import YAHOO_INDUSTRY
 from cointoss.store import Store, TooManyRows
 from cointoss.universe import UniverseDefinition, UniverseParameters
 
 CG, YH = Source.COINGECKO, Source.YAHOO
+SPLIT, DIVIDEND = CorporateActionKind.SPLIT, CorporateActionKind.DIVIDEND
 CONFIG: dict[str, Any] = {"universes": []}
 
 
@@ -187,6 +188,7 @@ def test_datasets_lists_each_with_typed_columns_and_a_params_schema(ns: Namespac
         "industries",
         "bars",
         "returns",
+        "corporate_actions",
         "membership",
         "changes",
         "runs",
@@ -264,6 +266,32 @@ def test_bars_resolve_through_price_sources_unless_a_source_is_named(ns: Namespa
         (iso(7), "coingecko", 106.0),
         (iso(8), "coingecko", 107.0),
     ]
+
+
+def test_corporate_actions_list_the_named_instruments_actions_in_the_range(
+    data_dir: Path, ns: Namespace
+):
+    with Store(data_dir / "cointoss.db") as store:
+        store.upsert_bars(
+            [],
+            [
+                CorporateAction(
+                    instrument_id=BTC, source=YH, action_date=day(4), kind=SPLIT, value=2.0
+                ),
+                CorporateAction(
+                    instrument_id=ETH, source=YH, action_date=day(6), kind=DIVIDEND, value=0.5
+                ),
+                CorporateAction(
+                    instrument_id=SOL, source=YH, action_date=day(2), kind=SPLIT, value=3.0
+                ),
+            ],
+        )
+    rows = frame(ns, "corporate_actions", start=iso(1), end=iso(6), instruments=[ETH, BTC])
+    assert pick(rows, "date", "instrument_id", "source", "kind", "value") == [
+        (iso(4), BTC, "yahoo", "split", 2.0),
+        (iso(6), ETH, "yahoo", "dividend", 0.5),
+    ]
+    assert frame(ns, "corporate_actions", start=iso(5), end=iso(5), instruments=[BTC]) == []
 
 
 def test_bars_cover_every_instrument_in_long_form(ns: Namespace):

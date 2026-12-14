@@ -74,6 +74,7 @@ def test_bars_load_chart_and_pivot_through_the_api(data_dir: Path):
         "industries",
         "bars",
         "returns",
+        "corporate_actions",
         "membership",
         "changes",
         "runs",

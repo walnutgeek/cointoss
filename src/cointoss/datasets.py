@@ -268,6 +268,12 @@ class PriceParams(_RangeParams):
         return self
 
 
+class ActionParams(_RangeParams):
+    instruments: list[str] = Field(
+        min_length=1, description="Instrument Ids to read, as stored: not folded to survivors"
+    )
+
+
 class MembershipParams(_RangeParams):
     universe: str | None = Field(default=None, description="One universe; all if omitted")
     instruments: list[str] | None = Field(default=None, description=_INSTRUMENTS)
@@ -394,6 +400,26 @@ def _bar_rows(store: Store, params: PriceParams) -> list[tuple[Any, ...]]:
             limit=ROW_CAP,
         )
     ]
+
+
+def _action_rows(store: Store, params: ActionParams) -> list[tuple[Any, ...]]:
+    rows: list[tuple[Any, ...]] = []
+    for named in sorted(set(params.instruments)):
+        instrument = store.load_instrument(InstrumentId(named))
+        if instrument is None:
+            raise UnknownInstrument(f"{named} not stored")
+        rows += [
+            (
+                a.action_date,
+                str(a.instrument_id),
+                instrument.symbol,
+                a.source.value,
+                a.kind.value,
+                a.value,
+            )
+            for a in store.corporate_actions_for(instrument.id, params.start, params.end)
+        ]
+    return sorted(rows, key=lambda r: (r[0], r[1]))
 
 
 def _return_rows(store: Store, params: PriceParams) -> list[tuple[Any, ...]]:
@@ -673,6 +699,26 @@ DATASETS: dict[str, AnyDataset] = {
                 _col("simple_return", FLOAT, M, "close / previous close - 1"),
             ),
             rows=_return_rows,
+        ),
+        Dataset(
+            name="corporate_actions",
+            description=(
+                "Each split and dividend a source reported for the named Instruments, one row "
+                "per action and source. Read per Instrument as stored, not folded through "
+                "Supersession."
+            ),
+            params=ActionParams,
+            columns=(
+                _col("date", DATE, T, "Date of the action"),
+                INSTRUMENT_ID,
+                SYMBOL,
+                _col("source", STR, A, "Source that reported it"),
+                _col("kind", STR, A, "split or dividend"),
+                _col(
+                    "value", FLOAT, M, "A split's ratio (new shares per old), a dividend's amount"
+                ),
+            ),
+            rows=_action_rows,
         ),
         Dataset(
             name="membership",
