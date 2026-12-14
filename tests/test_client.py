@@ -19,11 +19,13 @@ from typing import Any, NamedTuple, cast
 import pandas as pd
 import pytest
 from woodglue.auth_store import ADMIN_USER_ID
-from woodglue.rpc_errors import WoodglueRpcError
+from woodglue.rpc_errors import NotFound, WoodglueRpcError
 
-from cointoss.app import PORTFOLIO_ROLE
-from cointoss.client import Client, datasets, frame
+from cointoss.app import PORTFOLIO_ROLE, ImportOutcome
+from cointoss.client import Client, call, datasets, frame
 from cointoss.config import HOME_ENV
+from cointoss.portable import PortablePortfolio
+from cointoss.portfolio import Portfolio, PortfolioKind
 from cointoss.store import Store
 from tests.test_cli_portfolio import serving
 from tests.test_datasets import iso
@@ -112,3 +114,36 @@ def test_a_refused_read_raises_the_json_rpc_error(served: Instance):
     with pytest.raises(WoodglueRpcError) as theirs:
         Client(token=served.bob_token, data_dir=served.home).frame("trades", portfolio="paper")
     assert theirs.value.code == -32001
+
+
+def test_call_returns_the_nodes_models_typed(served: Instance):
+    with Client(data_dir=served.home) as client:
+        listed = client.call("list_portfolios")
+        assert [p.name for p in listed] == ["main", "paper"]
+        assert all(isinstance(p, Portfolio) for p in listed)
+        created = client.call("create_portfolio", name="new", kind=PortfolioKind.PAPER)
+        assert isinstance(created, Portfolio) and created.kind is PortfolioKind.PAPER
+
+
+def test_call_sends_a_model_and_returns_one(served: Instance):
+    with Client(data_dir=served.home) as client:
+        paper = next(p for p in client.call("list_portfolios") if p.name == "paper")
+        portable = client.call("export_portfolio", portfolio_id=paper.id)
+        assert isinstance(portable, PortablePortfolio)
+        outcome = client.call("import_portfolio", portable=portable, name="copy")
+        assert isinstance(outcome, ImportOutcome)
+        assert [t.quantity for t in outcome.trades] == [t.quantity for t in portable.trades]
+
+
+def test_call_raises_woodglues_typed_error(served: Instance):
+    with Client(data_dir=served.home) as client, pytest.raises(NotFound):
+        client.call("export_portfolio", portfolio_id=999)
+
+
+def test_call_works_inside_a_running_event_loop(served: Instance, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv(HOME_ENV, str(served.home))
+
+    async def cell() -> list[Portfolio]:
+        return call("list_portfolios")
+
+    assert [p.name for p in asyncio.run(cell())] == ["main", "paper"]

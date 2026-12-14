@@ -199,13 +199,15 @@ signed in. JupyterLab listens on 127.0.0.1 with its own token and password off. 
 should open it: give no other Role `view ui:notebook` (or `view ui:*`); `init` warns of one.
 Notebooks live in `notebooks/` in the data directory, starting with `cointoss-starter.ipynb`.
 
-A kernel reads through the Dataset API, never `cointoss.db`, as the instance's admin unless
-`$COINTOSS_URL` and `$COINTOSS_TOKEN` say otherwise:
+A kernel reads through the API, never `cointoss.db`, as the instance's admin unless
+`$COINTOSS_URL` and `$COINTOSS_TOKEN` say otherwise. `frame` reads a Dataset into pandas;
+`call` calls any node of the cointoss namespace and returns its own models:
 
 ```python
-from cointoss.client import datasets, frame
+from cointoss.client import call, datasets, frame
 
 frame("bars", start="2026-01-01", end="2026-03-31", instruments=["crypto.native.btc"])
+call("search", query="NVDA")  # a list of InstrumentCandidate
 ```
 
 ## Pause the daily sweep

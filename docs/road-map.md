@@ -8,7 +8,7 @@ Last updated: 2026-12-13, at `99a275e`.
 
 ## Where we are
 
-Eleven ADRs. 737 tests, lint clean. Released as v0.0.1 and v0.0.2 on PyPI. The persistence layer
+Eleven ADRs. 742 tests, lint clean. Released as v0.0.1 and v0.0.2 on PyPI. The persistence layer
 (issue #5, ADR-0007, 0008 and 0009) is built: identity, Universe Definitions, membership intervals,
 Evaluation Runs, matrix entries and price history all persist, and every read folds supersession.
 
@@ -39,6 +39,7 @@ whose bearer token `cointoss token` prints; no Identity Provider is configured y
 | `cointoss.portfolio` | `Portfolio` owned by a User, single-leg `Trade` voided rather than deleted, `PortfolioPosition` derived on read with average cost (#32). Stored as `Portfolio` and `Trade`, schema version 2. ADR-0001. |
 | `cointoss.portable` | The Portable Portfolio (#46): one Portfolio's standing Trades as a versioned JSON envelope, each Instrument by Id with its Identity Source ticker, CoinGecko id and FIGI as fallback. No ids, owner or voided Trades. The models export and import (#47) share. ADR-0011. |
 | `cointoss.datasets` | Datasets read through `frame` (#27, ADR-0010): `instruments`, `industries` (#42), `bars`, `returns`, `membership`, `changes`, `runs`, and the owned `trades`, `positions` and `portfolio_value`, each holding only the caller's Portfolios and valued at resolved closes (#34). `load` into pandas for the explorer. |
+| `cointoss.client` | Calling an instance synchronously from a notebook or script (#44, #50), on woodglue's `SyncWoodglueClient`: `frame` reads a Dataset into a typed DataFrame, `datasets` lists them, and `call` calls any node, its result typed by the server's OpenAPI spec and its errors woodglue's typed classes. |
 | `cointoss.ingest` | Pinning a typed ticker: the mandatory FIGI attempt, resolve or mint, retrying an unresolved Instrument. ADR-0004. The daily market sweep (#19): CoinGecko `markets` to Instruments, membership and the day's bars with market cap, written only within the bar window after 00:00 UTC and never over a bar already stored. An Inclusion the listing leaves out is fetched by its CoinGecko id (#33). |
 | `cointoss.backfill` | History backfill (#26): every coin ever a member gets a bar for each date with no stored one, from CoinGecko `market_chart` (90 to 365 days) and, for a coin whose Yahoo pair (a hand-kept ticker, `{SYMBOL}-USD`, or a suffixed ticker Yahoo search lists, #36) agrees with CoinGecko within 3% in median over 30 sessions, from Yahoo `period="max"` before today UTC. An accepted pair is a Yahoo External Reference and Ticker History; nothing stored is overwritten. ADR-0009. Then stock bars, through `cointoss.stock_bars` (#40). Or only the Instruments a caller names, member or not (#49); each failure is reported under its source. |
 | `cointoss.stocks` | The stock sweep (#39): Yahoo's industry lists into `yahoo-industries` membership, once per US session. Tickers pinned by Ticker History at `yahoo`, else through one batched FIGI call minting `stock.us.*`; then every unresolved stock's FIGI attempt retried. A golden FIGI file of 19 tricky tickers replays offline. Each stock's Yahoo sector and industry into the `yahoo-industry` Exposure Series, appended only on change (#42). Then the stocks' bars (`cointoss.stock_bars`). |
@@ -209,10 +210,12 @@ early, because accumulated history is the one thing that cannot be produced late
       missing bars now, behind `write`, without holding it in `portfolio-held`. `backfill` and
       `stock_bars` take the Instruments to fill, so the node reuses them; bars of an Instrument
       never traded go stale.
-   3. **`Client.call` (#50).** Pydantic models in and out. The generic parts are woodglue's:
-      a blocking client usable in Jupyter, return types beyond one model, any-typed params,
-      typed errors, and URL and token from a UI process's environment
-      (walnutgeek/woodglue#42-#46).
+   3. **`Client.call` (#50).** Done. Pydantic models in and out, typed by the server's OpenAPI
+      spec. The generic parts are woodglue's (0.0.12): a blocking client usable in Jupyter,
+      return types beyond one model, any-typed params, typed errors, and URL and token from a
+      UI process's environment (walnutgeek/woodglue#42-#46). `cointoss.cli.resolve_endpoint`
+      still resolves the server and token, since it sends the local admin token only to the
+      local instance.
    4. **Reconstruct a portfolio (#51).** An example notebook turning `ticker, source,
       quantity, cost_per_share` into dated `synthetic` Trades: plausible date ranges from
       bars, the user picks, a Portable Portfolio is written and optionally imported.

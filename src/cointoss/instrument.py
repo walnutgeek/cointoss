@@ -333,6 +333,20 @@ class InstrumentId(str):
             ),
         )
 
+    @classmethod
+    def __get_pydantic_json_schema__(cls, core_schema: Any, handler: Any) -> dict[str, Any]:
+        """A string, so a model carrying an `InstrumentId` has a JSON Schema.
+
+        Without it woodglue's OpenAPI spec cannot describe such a model, and publishes no
+        type for a node returning one, so a client gets raw JSON back.
+
+        >>> from pydantic import TypeAdapter
+        >>> TypeAdapter(InstrumentId).json_schema()
+        {'description': 'An Instrument Id, `{type}.{scope}.{symbol}`.', 'type': 'string'}
+        """
+        del core_schema, handler
+        return {"description": "An Instrument Id, `{type}.{scope}.{symbol}`.", "type": "string"}
+
     def __reduce__(self) -> tuple[Any, tuple[str]]:
         """Rebuild by reparsing the slug, which is the whole of the value."""
         return (InstrumentId, (str.__str__(self),))

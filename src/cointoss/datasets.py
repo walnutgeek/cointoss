@@ -55,9 +55,11 @@ __all__ = [
     "InvalidParams",
     "OwnedDataset",
     "UnknownDataset",
+    "columns_of",
     "describe",
     "load",
     "lookup",
+    "typed_frame",
 ]
 
 ROW_CAP = 250_000
@@ -825,24 +827,36 @@ async def load(
 
     Needs pandas, from the `ui` extra.
     """
-    import pandas as pd
-
     described: list[DatasetView] = await client.call(
         f"{namespace}:datasets", return_type=list[DatasetView]
     )
-    types = {c.name: c.type for d in described if d.name == name for c in d.columns}
     frame: FrameData = await client.call(
         f"{namespace}:frame", return_type=FrameData, dataset=name, params=params
     )
+    return typed_frame(frame, columns_of(described, name))
+
+
+def columns_of(described: Iterable[DatasetView], name: str) -> list[Column]:
+    """The columns `described` gives Dataset `name`, none when it is not listed."""
+    return next((d.columns for d in described if d.name == name), list[Column]())
+
+
+def typed_frame(frame: FrameData, columns: Iterable[Column]) -> pd.DataFrame:
+    """`frame` as a pandas DataFrame with `columns`' types applied, as `load` describes.
+
+    Needs pandas, from the `ui` or `notebook` extra.
+    """
+    import pandas as pd
+
     df = frame.pd.frame()
-    for column, type_ in types.items():
-        if column not in df.columns:
+    for column in columns:
+        if column.name not in df.columns:
             continue
-        values = cast("pd.Series", df[column])
-        if type_ is ColumnType.DATE:
-            df[column] = pd.to_datetime(values, format="ISO8601")
-        elif type_ is ColumnType.DATETIME:
-            df[column] = pd.to_datetime(values, format="ISO8601", utc=True)
+        values = cast("pd.Series", df[column.name])
+        if column.type is ColumnType.DATE:
+            df[column.name] = pd.to_datetime(values, format="ISO8601")
+        elif column.type is ColumnType.DATETIME:
+            df[column.name] = pd.to_datetime(values, format="ISO8601", utc=True)
         else:
-            df[column] = values.astype(_PANDAS_DTYPES[type_])
+            df[column.name] = values.astype(_PANDAS_DTYPES[column.type])
     return df
