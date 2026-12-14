@@ -282,7 +282,13 @@ def test_the_reconstruct_example_runs_top_to_bottom_and_imports(monkeypatch: pyt
         written = PortablePortfolio.model_validate_json(
             (examples / "reconstructed-portfolio.json").read_text()
         )
+        # The written file imports through the CLI as well, alongside the notebook's own import.
+        json_path = str(examples / "reconstructed-portfolio.json")
+        args = ["portfolio", "import", json_path, "--name", "via-cli", "--data-dir"]
+        assert cli_main([*args, str(served.home)]) == 0
         with Store(served.home / "cointoss.db") as store:
+            names = {p.name for p in store.portfolios_of(ADMIN_USER_ID)}
+            assert {"reconstructed", "via-cli"} <= names
             imported = next(
                 p for p in store.portfolios_of(ADMIN_USER_ID) if p.name == "reconstructed"
             )

@@ -4,7 +4,7 @@ Where cointoss is, where it is going, and what has to be decided before it gets 
 as directions change. Decisions that survive belong in `docs/adr/`; vocabulary belongs in
 `CONTEXT.md`. This file holds the parts that are still moving.
 
-Last updated: 2026-12-13, at `99a275e`.
+Last updated: 2026-12-13, at `68adcc8`.
 
 ## Where we are
 

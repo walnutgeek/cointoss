@@ -76,7 +76,8 @@ class Client:
     def call(self, method: str, /, *, return_type: Any = None, **params: Any) -> Any:
         """Node `method` of the cointoss namespace called with `params`, its result typed.
 
-        `return_type` overrides the type the server's spec declares; `Any` returns raw JSON.
+        `return_type` None takes the type the server's spec declares; any other annotation
+        overrides it, and `Any` returns raw JSON.
         """
         return self._client.call(f"{self.namespace}:{method}", return_type=return_type, **params)
 
@@ -85,7 +86,7 @@ class Client:
         return self.call("datasets", return_type=list[dict[str, Any]])
 
     def frame(self, name: str, /, **params: Any) -> pd.DataFrame:
-        """Dataset `name` read with `params`, as a typed DataFrame (`cointoss.datasets.load`).
+        """Dataset `name` read with `params`, as a DataFrame typed by `cointoss.datasets.typed_frame`.
 
         A `date` param may be given as a `datetime.date`.
         """
