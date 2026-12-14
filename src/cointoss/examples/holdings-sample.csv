@@ -1,0 +1,5 @@
+ticker,source,quantity,cost_per_share
+NVDA,yahoo,40,24.85
+AAPL,yahoo,15,172.30
+BTC,coingecko,0.25,61250
+ETH,coingecko,2,2412.75

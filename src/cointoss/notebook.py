@@ -11,8 +11,9 @@ The launcher:
 - takes the data directory from `--data-dir`, else the working directory, which woodglue sets
   to its own data directory for a UI process, and exports it as `$COINTOSS_HOME`, so a kernel's
   `cointoss.client` finds this instance and its admin token;
-- keeps notebooks in `<data dir>/notebooks/`, copying the starter notebook there when it is
-  missing, and never over an edited one;
+- keeps notebooks in `<data dir>/notebooks/`, copying the starter notebook there, and the
+  example notebooks with their data into `notebooks/examples/`, each only when it is missing,
+  and never over an edited one;
 - then becomes JupyterLab (`exec`), so woodglue's SIGTERM reaches it directly.
 
 JupyterLab listens on 127.0.0.1 only, with its token and password off, since woodglue has
@@ -32,6 +33,7 @@ import shutil
 import sys
 from collections.abc import Sequence
 from importlib.resources import as_file, files
+from importlib.resources.abc import Traversable
 from pathlib import Path
 from typing import Any
 
@@ -39,8 +41,12 @@ from cointoss.app import NAMESPACE
 from cointoss.config import HOME_ENV
 
 __all__ = [
+    "EXAMPLES",
+    "EXAMPLES_DIR",
+    "HOLDINGS_SAMPLE",
     "NOTEBOOKS_DIR",
     "NOTEBOOK_UI",
+    "RECONSTRUCT",
     "STARTER",
     "jupyter_args",
     "jupyterlab_installed",
@@ -52,6 +58,11 @@ __all__ = [
 NOTEBOOK_UI = "notebook"
 NOTEBOOKS_DIR = "notebooks"
 STARTER = "cointoss-starter.ipynb"
+EXAMPLES_DIR = "examples"
+RECONSTRUCT = "reconstruct-portfolio.ipynb"
+HOLDINGS_SAMPLE = "holdings-sample.csv"
+EXAMPLES = (RECONSTRUCT, HOLDINGS_SAMPLE)
+"""The files shipped in the package's `examples` directory, copied into `notebooks/examples/`."""
 
 
 def jupyterlab_installed() -> bool:
@@ -103,14 +114,24 @@ def jupyter_args(root: Path, port: int, base_path: str) -> list[str]:
 
 
 def prepare(data_dir: Path) -> Path:
-    """Create `<data_dir>/notebooks/` with the starter notebook in it if missing; return the dir."""
+    """Create `<data_dir>/notebooks/` with the starter and the examples in it; return the dir.
+
+    Each file is copied only when missing, so an edited one is kept.
+    """
     root = data_dir / NOTEBOOKS_DIR
-    root.mkdir(parents=True, exist_ok=True)
-    starter = root / STARTER
-    if not starter.exists():
-        with as_file(files("cointoss").joinpath(STARTER)) as shipped:
-            shutil.copyfile(shipped, starter)
+    _copy_missing(files("cointoss").joinpath(STARTER), root / STARTER)
+    shipped = files("cointoss").joinpath(EXAMPLES_DIR)
+    for name in EXAMPLES:
+        _copy_missing(shipped.joinpath(name), root / EXAMPLES_DIR / name)
     return root
+
+
+def _copy_missing(shipped: Traversable, target: Path) -> None:
+    if target.exists():
+        return
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with as_file(shipped) as source:
+        shutil.copyfile(source, target)
 
 
 def _parser() -> argparse.ArgumentParser:

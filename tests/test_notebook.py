@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 from collections.abc import Iterator
@@ -23,19 +24,29 @@ import pytest
 import yaml
 from nbclient import NotebookClient
 from woodglue.apps.ui_process import ui_command
+from woodglue.auth_store import ADMIN_USER_ID
 from woodglue.config import UiEntry, load_config
 
 from cointoss.cli import main as cli_main
 from cointoss.client import Client
 from cointoss.config import HOME_ENV
+from cointoss.history import HistoryOutcome
+from cointoss.instrument import InstrumentId
 from cointoss.notebook import (
+    EXAMPLES_DIR,
+    HOLDINGS_SAMPLE,
     NOTEBOOK_UI,
     NOTEBOOKS_DIR,
+    RECONSTRUCT,
     STARTER,
     main,
     prepare,
     ui_entry,
 )
+from cointoss.portable import PortablePortfolio
+from cointoss.portfolio import TradeKind
+from cointoss.search import CoinList
+from cointoss.sources.coingecko import CoinListItem
 from cointoss.store import Store
 from cointoss.universe import UniverseDefinition, UniverseParameters
 from tests.test_client import CLIENT_ENV, instance
@@ -64,6 +75,19 @@ def test_prepare_copies_the_starter_once_and_keeps_an_edited_one(home: Path):
     starter.unlink()
     prepare(home)
     assert starter.read_text() != "{}"
+
+
+def test_prepare_copies_each_example_once_and_keeps_an_edited_one(home: Path):
+    examples = prepare(home) / EXAMPLES_DIR
+    notebook, csv = examples / RECONSTRUCT, examples / HOLDINGS_SAMPLE
+    nbformat.validate(nbformat.read(notebook, as_version=4))
+    assert csv.read_text().startswith("ticker,source,quantity,cost_per_share")
+
+    csv.write_text("edited")
+    notebook.unlink()
+    prepare(home)
+    assert csv.read_text() == "edited"
+    nbformat.validate(nbformat.read(notebook, as_version=4))
 
 
 def test_the_ui_entry_runs_jupyterlab_under_its_base_path_in_the_data_dir(
@@ -196,3 +220,82 @@ def test_the_starter_notebook_runs_top_to_bottom(monkeypatch: pytest.MonkeyPatch
     shown = "".join(str(o.get("data", {}).get("text/plain", "")) for o in outputs)
     assert "crypto.native.btc" in shown
     assert "paper" in shown
+
+
+def test_the_reconstruct_example_runs_top_to_bottom_and_imports(monkeypatch: pytest.MonkeyPatch):
+    """Against the seeded coins, with the server's CoinGecko list and history fetch stubbed.
+
+    BTC closes 101, 102, 103 on days 1 to 3, so 102.4 falls in days 2 and 3 within 1% and is
+    nearest day 2. ETH never closes near 50, so its nearest close, day 5's 15, is picked.
+    """
+    for name in CLIENT_ENV:
+        monkeypatch.delenv(name, raising=False)
+    listed = CoinList()
+    listed._coins = [  # pyright: ignore[reportPrivateUsage]
+        CoinListItem(id="btc", symbol="btc", name="Bitcoin"),
+        CoinListItem(id="eth", symbol="eth", name="Ethereum"),
+    ]
+    listed._fetched = time.monotonic()  # pyright: ignore[reportPrivateUsage]
+    monkeypatch.setattr("cointoss.search.COIN_LIST", listed)
+
+    async def nothing_fetched(
+        store: Store, instrument_id: InstrumentId, at: Any, *, minted: bool, lock: Any
+    ) -> HistoryOutcome:
+        del store, at, lock
+        return HistoryOutcome(
+            instrument_id=instrument_id,
+            minted=minted,
+            bars_written=0,
+            first_date=None,
+            last_date=None,
+            failed={},
+        )
+
+    monkeypatch.setattr("cointoss.app.fill_history", nothing_fetched)
+    with instance() as served:
+        examples = prepare(served.home) / EXAMPLES_DIR
+        (examples / "test.csv").write_text(
+            "ticker,source,quantity,cost_per_share\nBTC,coingecko,2,102.4\nETH,coingecko,1,50\n"
+        )
+        notebook = cast(Any, nbformat.read(examples / RECONSTRUCT, as_version=4))
+        params = next(
+            i for i, c in enumerate(notebook.cells) if "parameters" in c.metadata.get("tags", [])
+        )
+        notebook.cells.insert(
+            params + 1,
+            nbformat.v4.new_code_cell(
+                'CSV = Path("test.csv")\n'
+                "START, END = dt.date(2024, 3, 1), dt.date(2024, 3, 5)\n"
+                "IMPORT = True"
+            ),
+        )
+        monkeypatch.setenv(HOME_ENV, str(served.home))
+        NotebookClient(
+            notebook,
+            timeout=60,
+            kernel_name="python3",
+            resources={"metadata": {"path": str(examples)}},
+        ).execute()
+
+        outputs = [o for c in notebook.cells if c.cell_type == "code" for o in c.outputs]
+        assert not [o for o in outputs if o.output_type == "error"]
+        written = PortablePortfolio.model_validate_json(
+            (examples / "reconstructed-portfolio.json").read_text()
+        )
+        with Store(served.home / "cointoss.db") as store:
+            imported = next(
+                p for p in store.portfolios_of(ADMIN_USER_ID) if p.name == "reconstructed"
+            )
+            trades = store.trades_of(imported.id)
+
+    assert [(t.instrument.id, t.traded_at.date(), t.quantity, t.cost) for t in written.trades] == [
+        ("crypto.native.btc", day(2), 2.0, 204.8),
+        ("crypto.native.eth", day(5), 1.0, 50.0),
+    ]
+    assert all(t.kind is TradeKind.SYNTHETIC for t in written.trades)
+    assert "2024-03-02..2024-03-03 (as given)" in (written.trades[0].note or "")
+    assert "(nearest close)" in (written.trades[1].note or "")
+    assert [(str(t.instrument_id), t.quantity) for t in trades] == [
+        ("crypto.native.btc", 2.0),
+        ("crypto.native.eth", 1.0),
+    ]

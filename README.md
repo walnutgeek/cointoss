@@ -197,7 +197,9 @@ uis:
 woodglue runs it, fills in the port and `/ui/notebook`, and proxies to it once the viewer is
 signed in. JupyterLab listens on 127.0.0.1 with its own token and password off. Only the admin
 should open it: give no other Role `view ui:notebook` (or `view ui:*`); `init` warns of one.
-Notebooks live in `notebooks/` in the data directory, starting with `cointoss-starter.ipynb`.
+Notebooks live in `notebooks/` in the data directory, starting with `cointoss-starter.ipynb`;
+`notebooks/examples/` holds worked examples, such as `reconstruct-portfolio.ipynb`, which turns
+a holdings CSV with no dates into a Portable Portfolio of dated Trades.
 
 A kernel reads through the API, never `cointoss.db`, as the instance's admin unless
 `$COINTOSS_URL` and `$COINTOSS_TOKEN` say otherwise. `frame` reads a Dataset into pandas;

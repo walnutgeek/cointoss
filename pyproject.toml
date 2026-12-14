@@ -138,8 +138,8 @@ ignore = [
 
 [tool.basedpyright]
 include = ["src", "tests", "devtools"]
-# The starter notebook is a user's to edit, not checked code; its test runs it.
-exclude = ["tests/data", "src/cointoss/*.ipynb"]
+# The shipped notebooks are a user's to edit, not checked code; their tests run them.
+exclude = ["tests/data", "src/cointoss/*.ipynb", "src/cointoss/examples/*.ipynb"]
 reportIgnoreCommentWithoutRule = false
 reportUnnecessaryTypeIgnoreComment = false
 reportMissingTypeStubs = false
