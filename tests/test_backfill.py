@@ -517,3 +517,32 @@ async def test_a_paired_coins_yahoo_history_with_no_valid_session_fails(
         report = await run(store, AT + timedelta(days=1))
 
     assert "no valid session" in report.failed[BTC][YH]
+
+
+async def test_a_negative_yahoo_adj_close_is_written_as_absent_and_not_counted(
+    store: Store, monkeypatch: pytest.MonkeyPatch
+):
+    seed(store)
+    frame = YAHOO["BTC-USD"]
+    data = [list(row) for row in frame.data]
+    data[0][frame.columns.index("Adj Close")] = -1.0
+    monkeypatch.setitem(YAHOO, "BTC-USD", FrameData(columns=frame.columns, data=data))
+    with sources():
+        report = await run(store)
+
+    assert BTC in report.paired and report.invalid_bars == {}
+    first = store.bars_for(BTC, YAHOO_START, YAHOO_START, source=YH)
+    assert [(b.close, b.adj_close) for b in first] == [(data[0][4], None)]
+
+
+async def test_a_refused_candidates_invalid_sessions_are_not_counted(
+    store: Store, monkeypatch: pytest.MonkeyPatch
+):
+    """BEAM's guess is a different asset with a bad session; it is refused and writes nothing."""
+    seed(store)
+    monkeypatch.setitem(YAHOO, "BEAM-USD", broken(YAHOO["BEAM-USD"], slice(0, 1)))
+    with sources():
+        report = await run(store)
+
+    assert BEAM in report.rejected
+    assert BEAM not in report.invalid_bars

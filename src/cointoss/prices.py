@@ -24,6 +24,7 @@ caller, which keeps the module testable and makes replaying a recorded frame ord
 
 from __future__ import annotations
 
+import logging
 import math
 from collections.abc import Sequence
 from datetime import UTC, date, datetime
@@ -48,6 +49,7 @@ __all__ = [
     "CorporateActionKind",
     "MalformedValue",
     "MissingColumn",
+    "NoValidSession",
     "PriceError",
     "Restatement",
     "YahooHistory",
@@ -92,6 +94,10 @@ class PriceError(Exception):
 
 class MissingColumn(PriceError):
     """A source frame does not carry a column the mapping requires."""
+
+
+class NoValidSession(PriceError):
+    """A Yahoo frame none of whose sessions makes a valid Bar."""
 
 
 class MalformedValue(PriceError):
@@ -272,6 +278,28 @@ class YahooHistory(NamedTuple):
     nulled_adj_close: list[date]
     invalid: dict[date, str]
 
+    def through(self, last: date) -> YahooHistory:
+        """Only what is dated on or before `last`."""
+        return YahooHistory(
+            [b for b in self.bars if b.bar_date <= last],
+            [a for a in self.actions if a.action_date <= last],
+            [d for d in self.nulled_adj_close if d <= last],
+            {d: why for d, why in self.invalid.items() if d <= last},
+        )
+
+    def log_caveats(self, logger: logging.Logger, instrument_id: InstrumentId) -> None:
+        """Log the sessions read with a caveat: a nulled `adj_close`, or skipped as invalid."""
+        if self.nulled_adj_close:
+            logger.info(
+                "%s: negative adj_close read as absent on %d sessions, %s to %s",
+                instrument_id,
+                len(self.nulled_adj_close),
+                min(self.nulled_adj_close),
+                max(self.nulled_adj_close),
+            )
+        for day, why in sorted(self.invalid.items()):
+            logger.warning("%s: %s skipped: %s", instrument_id, day, why)
+
 
 def bars_from_yahoo(
     instrument_id: InstrumentId,
@@ -289,7 +317,8 @@ def bars_from_yahoo(
     kind rather than into two differently shaped records.
 
     A negative `adj_close` is read as absent, and a row that still makes no valid Bar is
-    skipped; both are reported (`YahooHistory`). A malformed Corporate Action still raises.
+    skipped; both are reported (`YahooHistory`). A frame whose every row with a close is
+    invalid raises `NoValidSession`; a malformed Corporate Action still raises.
     """
     date_at = _column_index(frame, "date")
     close_at = _column_index(frame, "Close")
@@ -319,9 +348,9 @@ def bars_from_yahoo(
             if name != "close"
         }
         adj_close = prices["adj_close"]
-        if adj_close is not None and adj_close < 0:
+        negative_adj_close = adj_close is not None and adj_close < 0
+        if negative_adj_close:
             prices["adj_close"] = None
-            nulled.append(bar_date)
         try:
             bars.append(
                 Bar(
@@ -336,6 +365,9 @@ def bars_from_yahoo(
             )
         except MalformedValue as exc:
             invalid[bar_date] = str(exc)
+        else:
+            if negative_adj_close:
+                nulled.append(bar_date)
         for kind, at in action_at.items():
             if at is None:
                 continue
@@ -351,6 +383,10 @@ def bars_from_yahoo(
                     value=value,
                 )
             )
+    if invalid and not bars:
+        raise NoValidSession(
+            f"no valid session in {len(invalid)}: {min(invalid)} {invalid[min(invalid)]}"
+        )
     return YahooHistory(bars, actions, nulled, invalid)
 
 

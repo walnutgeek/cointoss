@@ -25,6 +25,7 @@ from cointoss.prices import (
     CorporateActionKind,
     MalformedValue,
     MissingColumn,
+    NoValidSession,
     bars_from_market_chart,
     bars_from_yahoo,
     detect_restatements,
@@ -571,3 +572,42 @@ def test_an_adj_close_appearing_or_dropped_is_no_restatement(old: float | None, 
     assert detect_restatements(stored, incoming, []) == []
     moved = incoming.model_copy(update={"close": 2.0})
     assert [r.field for r in detect_restatements(stored, moved, [])] == ["close"]
+
+
+def test_a_frame_with_no_valid_session_is_refused():
+    frame = FrameData(columns=YAHOO_COLUMNS, data=[["2024-06-04", 1.0, 1.1, 0.9, -5.0, 1.0, 1.0]])
+
+    with pytest.raises(NoValidSession, match="no valid session in 1"):
+        bars_from_yahoo(NVDA, frame, FETCHED)
+
+
+def test_a_skipped_session_is_not_also_counted_as_a_nulled_adj_close():
+    frame = FrameData(
+        columns=YAHOO_COLUMNS,
+        data=[
+            ["2024-06-04", 1.0, 1.1, 0.9, -5.0, -1.0, 1.0],
+            ["2024-06-05", 1.0, 1.1, 0.9, 1.05, 1.0, 1.0],
+        ],
+    )
+
+    read = bars_from_yahoo(NVDA, frame, FETCHED)
+
+    assert read.nulled_adj_close == []
+    assert list(read.invalid) == [date(2024, 6, 4)]
+
+
+def test_through_keeps_only_what_is_dated_up_to_the_last_day():
+    frame = FrameData(
+        columns=YAHOO_COLUMNS,
+        data=[
+            ["2024-06-04", 1.0, 1.1, 0.9, 1.0, -1.0, 1.0],
+            ["2024-06-05", 1.0, 1.1, 0.9, 1.05, 1.0, 1.0],
+            ["2024-06-06", 1.0, 1.1, 0.9, -1.0, 1.0, 1.0],
+        ],
+    )
+
+    read = bars_from_yahoo(NVDA, frame, FETCHED).through(date(2024, 6, 5))
+
+    assert [b.bar_date for b in read.bars] == [date(2024, 6, 4), date(2024, 6, 5)]
+    assert read.nulled_adj_close == [date(2024, 6, 4)]
+    assert read.invalid == {}

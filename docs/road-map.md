@@ -4,11 +4,11 @@ Where cointoss is, where it is going, and what has to be decided before it gets 
 as directions change. Decisions that survive belong in `docs/adr/`; vocabulary belongs in
 `CONTEXT.md`. This file holds the parts that are still moving.
 
-Last updated: 2026-12-13, at `68adcc8`.
+Last updated: 2026-12-13, at `51b6639`.
 
 ## Where we are
 
-Eleven ADRs. 756 tests, lint clean. Released as v0.0.1 and v0.0.2 on PyPI. The persistence layer
+Eleven ADRs. 761 tests, lint clean. Released as v0.0.1 and v0.0.2 on PyPI. The persistence layer
 (issue #5, ADR-0007, 0008 and 0009) is built: identity, Universe Definitions, membership intervals,
 Evaluation Runs, matrix entries and price history all persist, and every read folds supersession.
 

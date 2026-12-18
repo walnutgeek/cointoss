@@ -53,7 +53,7 @@ import statistics
 import time
 from collections.abc import Callable, Collection, Mapping
 from contextlib import AbstractAsyncContextManager, nullcontext
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import ClassVar, ParamSpec, TypeVar
 
 from pydantic import BaseModel, ConfigDict
@@ -72,16 +72,15 @@ from cointoss.instrument import (
 )
 from cointoss.prices import (
     Bar,
-    CorporateAction,
-    MalformedValue,
     PriceError,
+    YahooHistory,
     as_utc,
     bars_from_market_chart,
     bars_from_yahoo,
 )
 from cointoss.sources.coingecko import MARKET_CHART_MAX_DAYS, CoinGeckoClient, MarketChart
 from cointoss.sources.yahoofinance import NoSuchTicker, get_prices, search_pairs
-from cointoss.stock_bars import StockBarsReport, log_yahoo_caveats, stock_bars
+from cointoss.stock_bars import StockBarsReport, stock_bars
 from cointoss.stocks import session_date
 from cointoss.store import Store
 
@@ -420,22 +419,10 @@ class _Run:
         finally:
             self._last_yahoo = time.monotonic()
 
-    def _settled(
-        self, instrument_id: InstrumentId, frame: FrameData
-    ) -> tuple[list[Bar], list[CorporateAction]]:
-        """The frame's bars and actions for sessions before today, which have closed.
-
-        Sessions skipped as invalid are counted; with no valid session it raises `PriceError`.
-        """
-        read = bars_from_yahoo(instrument_id, frame, self.moment)
-        log_yahoo_caveats("backfill", instrument_id, read)
-        if read.invalid:
-            self.invalid_bars[instrument_id] = len(read.invalid)
-            if not read.bars:
-                raise MalformedValue(f"no valid session in {len(read.invalid)}")
-        return (
-            [b for b in read.bars if b.bar_date < self.today],
-            [a for a in read.actions if a.action_date < self.today],
+    def _settled(self, instrument_id: InstrumentId, frame: FrameData) -> YahooHistory:
+        """The frame read for sessions before today, which have closed."""
+        return bars_from_yahoo(instrument_id, frame, self.moment).through(
+            self.today - timedelta(days=1)
         )
 
     async def _pair(
@@ -443,7 +430,7 @@ class _Run:
     ) -> str | None:
         """Record `ticker` as the coin's Yahoo pair if its prices agree; why not, or None."""
         try:
-            bars, _ = self._settled(instrument.id, frame)
+            bars = self._settled(instrument.id, frame).bars
         except PriceError as exc:
             return f"unreadable frame: {exc}"
         yahoo = {b.bar_date: b.close for b in bars}
@@ -503,11 +490,16 @@ class _Run:
 
     async def _write_yahoo(self, instrument_id: InstrumentId, frame: FrameData) -> None:
         try:
-            bars, actions = self._settled(instrument_id, frame)
+            read = self._settled(instrument_id, frame)
         except PriceError as exc:
             log.warning("backfill: Yahoo frame for %s unreadable: %s", instrument_id, exc)
             self._fail(instrument_id, Source.YAHOO, f"Yahoo frame: {exc}")
             return
+        # Counted for the pair's frame written, not for a candidate tried and refused.
+        read.log_caveats(log, instrument_id)
+        if read.invalid:
+            self.invalid_bars[instrument_id] = len(read.invalid)
+        bars, actions = read.bars, read.actions
         if not bars:
             return
         async with self.lock():
