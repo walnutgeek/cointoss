@@ -184,7 +184,7 @@ def test_bar_tables_are_rebuildable():
 
 
 def test_bars_round_trip_with_close_and_adjusted_close(db_path: Path):
-    bars, actions = bars_from_yahoo(InstrumentId("stock.us.nvda"), nvda_frame(), AFTER_SPLIT)
+    bars, actions, *_ = bars_from_yahoo(InstrumentId("stock.us.nvda"), nvda_frame(), AFTER_SPLIT)
     with Store(db_path) as store:
         nvda = stock(store)
         assert store.upsert_bars(bars, actions) == []
@@ -197,7 +197,7 @@ def test_bars_round_trip_with_close_and_adjusted_close(db_path: Path):
 
 
 def test_range_is_inclusive_at_both_ends(db_path: Path):
-    bars, _ = bars_from_yahoo(InstrumentId("stock.us.nvda"), nvda_frame(), AFTER_SPLIT)
+    bars, *_ = bars_from_yahoo(InstrumentId("stock.us.nvda"), nvda_frame(), AFTER_SPLIT)
     with Store(db_path) as store:
         nvda = stock(store)
         store.upsert_bars(bars)
@@ -208,7 +208,7 @@ def test_range_is_inclusive_at_both_ends(db_path: Path):
 
 def test_overlapping_refetch_is_idempotent(db_path: Path):
     """A backfill overlapping what is held duplicates nothing and loses nothing."""
-    bars, actions = bars_from_yahoo(InstrumentId("stock.us.nvda"), nvda_frame(), AFTER_SPLIT)
+    bars, actions, *_ = bars_from_yahoo(InstrumentId("stock.us.nvda"), nvda_frame(), AFTER_SPLIT)
     later = [b.model_copy(update={"fetched_at": AFTER_SPLIT + timedelta(days=1)}) for b in bars]
     with Store(db_path) as store:
         nvda = stock(store)
@@ -274,7 +274,7 @@ def test_a_source_outside_price_sources_is_not_read(db_path: Path):
 
 
 def test_corporate_actions_are_readable_over_a_range(db_path: Path):
-    bars, actions = bars_from_yahoo(InstrumentId("stock.us.nvda"), nvda_frame(), AFTER_SPLIT)
+    bars, actions, *_ = bars_from_yahoo(InstrumentId("stock.us.nvda"), nvda_frame(), AFTER_SPLIT)
     with Store(db_path) as store:
         nvda = stock(store)
         store.upsert_bars(bars, actions)
@@ -289,7 +289,7 @@ def test_corporate_actions_are_readable_over_a_range(db_path: Path):
 
 
 def test_unexplained_change_writes_a_restatement_and_overwrites(db_path: Path):
-    bars, actions = bars_from_yahoo(InstrumentId("stock.us.nvda"), nvda_frame(), AFTER_SPLIT)
+    bars, actions, *_ = bars_from_yahoo(InstrumentId("stock.us.nvda"), nvda_frame(), AFTER_SPLIT)
     target = bars[-1]
     corrected = target.model_copy(
         update={"close": target.close * 1.05, "fetched_at": AFTER_SPLIT + timedelta(days=3)}
@@ -312,7 +312,7 @@ def test_unexplained_change_writes_a_restatement_and_overwrites(db_path: Path):
 
 def test_split_rescale_writes_no_restatement(db_path: Path):
     """A re-fetch across a split rewrites every earlier bar tenfold; none of it is filed."""
-    bars, actions = bars_from_yahoo(InstrumentId("stock.us.nvda"), nvda_frame(), AFTER_SPLIT)
+    bars, actions, *_ = bars_from_yahoo(InstrumentId("stock.us.nvda"), nvda_frame(), AFTER_SPLIT)
     before = [pre_split_vintage(b) for b in bars if b.bar_date < SPLIT_DATE]
     with Store(db_path) as store:
         nvda = stock(store)
@@ -326,7 +326,7 @@ def test_split_rescale_writes_no_restatement(db_path: Path):
 
 def test_split_already_on_file_explains_a_later_rescale(db_path: Path):
     """The explanation need not arrive in the same call: stored actions count too."""
-    bars, actions = bars_from_yahoo(InstrumentId("stock.us.nvda"), nvda_frame(), AFTER_SPLIT)
+    bars, actions, *_ = bars_from_yahoo(InstrumentId("stock.us.nvda"), nvda_frame(), AFTER_SPLIT)
     before = [pre_split_vintage(b) for b in bars if b.bar_date < SPLIT_DATE]
     with Store(db_path) as store:
         stock(store)

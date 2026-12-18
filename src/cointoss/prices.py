@@ -28,7 +28,7 @@ import math
 from collections.abc import Sequence
 from datetime import UTC, date, datetime
 from enum import StrEnum
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, NamedTuple
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
@@ -50,6 +50,7 @@ __all__ = [
     "MissingColumn",
     "PriceError",
     "Restatement",
+    "YahooHistory",
     "as_utc",
     "bars_from_market_chart",
     "bars_from_yahoo",
@@ -256,11 +257,27 @@ def _utc_day(timestamp_ms: int) -> date:
     return datetime.fromtimestamp(timestamp_ms / 1000, tz=UTC).date()
 
 
+class YahooHistory(NamedTuple):
+    """One Yahoo frame read: its Bars and Corporate Actions, and the rows read with a caveat.
+
+    `nulled_adj_close` are the dates whose negative `adj_close` was read as absent: Yahoo
+    back-adjusts each earlier close by `1 - dividend / previous close`, which goes below zero
+    for a dividend larger than that close, so the value is not a price, while the close beside
+    it is. `invalid` maps each date whose row still makes no valid Bar to why; the row is
+    skipped, so one bad session does not cost the rest of the history.
+    """
+
+    bars: list[Bar]
+    actions: list[CorporateAction]
+    nulled_adj_close: list[date]
+    invalid: dict[date, str]
+
+
 def bars_from_yahoo(
     instrument_id: InstrumentId,
     frame: FrameData,
     fetched_at: datetime,
-) -> tuple[list[Bar], list[CorporateAction]]:
+) -> YahooHistory:
     """Map one Yahoo daily frame into Bars and Corporate Actions in a single pass.
 
     Reads the `date` column `cointoss.sources.yahoofinance.get_prices` inserts, plus Yahoo's own
@@ -270,6 +287,9 @@ def bars_from_yahoo(
     Zero dividend and zero split cells are ordinary days, so they produce no record. Splits are
     reported as a ratio, dividends as an amount per share; both go into `value` under their own
     kind rather than into two differently shaped records.
+
+    A negative `adj_close` is read as absent, and a row that still makes no valid Bar is
+    skipped; both are reported (`YahooHistory`). A malformed Corporate Action still raises.
     """
     date_at = _column_index(frame, "date")
     close_at = _column_index(frame, "Close")
@@ -285,6 +305,8 @@ def bars_from_yahoo(
 
     bars: list[Bar] = []
     actions: list[CorporateAction] = []
+    nulled: list[date] = []
+    invalid: dict[date, str] = {}
     for row in frame.data:
         bar_date = _as_date(row[date_at])
         close = _as_float(row[close_at])
@@ -296,17 +318,24 @@ def bars_from_yahoo(
             for name, at in price_at.items()
             if name != "close"
         }
-        bars.append(
-            Bar(
-                instrument_id=instrument_id,
-                source=Source.YAHOO,
-                bar_date=bar_date,
-                close=close,
-                volume=_as_float(row[volume_at]) if volume_at is not None else None,
-                fetched_at=fetched_at,
-                **prices,
+        adj_close = prices["adj_close"]
+        if adj_close is not None and adj_close < 0:
+            prices["adj_close"] = None
+            nulled.append(bar_date)
+        try:
+            bars.append(
+                Bar(
+                    instrument_id=instrument_id,
+                    source=Source.YAHOO,
+                    bar_date=bar_date,
+                    close=close,
+                    volume=_as_float(row[volume_at]) if volume_at is not None else None,
+                    fetched_at=fetched_at,
+                    **prices,
+                )
             )
-        )
+        except MalformedValue as exc:
+            invalid[bar_date] = str(exc)
         for kind, at in action_at.items():
             if at is None:
                 continue
@@ -322,7 +351,7 @@ def bars_from_yahoo(
                     value=value,
                 )
             )
-    return bars, actions
+    return YahooHistory(bars, actions, nulled, invalid)
 
 
 def is_provisional(bar: Bar) -> bool:
@@ -471,6 +500,10 @@ def detect_restatements(
         # A split divides prices and multiplies volume, so the shares outstanding still trade.
         factor = 1.0 / price_factor if field != "volume" else price_factor
         if _unchanged(old, new, factor):
+            continue
+        # A None adj_close is a value Yahoo did not give or cointoss read as absent
+        # (`bars_from_yahoo`), not a rewritten history.
+        if field == "adj_close" and (old is None or new is None):
             continue
         if (
             field == "adj_close"

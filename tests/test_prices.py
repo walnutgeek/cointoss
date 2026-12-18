@@ -79,7 +79,7 @@ def pre_split_vintage(bar: Bar) -> Bar:
 
 def test_one_frame_yields_bars_and_actions():
     """One Yahoo frame produces both outputs in a single pass, each bar stamped and sourced."""
-    bars, actions = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
+    bars, actions, *_ = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
 
     assert [b.bar_date for b in bars] == [
         date(2024, 6, 5),
@@ -106,7 +106,7 @@ def test_one_frame_yields_bars_and_actions():
 
 def test_zero_dividend_and_split_rows_are_dropped():
     """Most sessions carry 0.0 in both action columns; none of them becomes a record."""
-    _, actions = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
+    _, actions, *_ = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
 
     assert len(actions) == 2
     assert all(a.value != 0 for a in actions)
@@ -142,7 +142,7 @@ def test_frame_without_action_columns_yields_no_actions():
     """A close-only frame still maps; the mapping does not demand Yahoo's action columns."""
     frame = FrameData(columns=["date", "Close"], data=[["2024-06-05", 122.44]])
 
-    bars, actions = bars_from_yahoo(NVDA, frame, FETCHED)
+    bars, actions, *_ = bars_from_yahoo(NVDA, frame, FETCHED)
 
     assert len(bars) == 1
     assert bars[0].open is None and bars[0].volume is None
@@ -175,7 +175,7 @@ def test_a_source_outside_the_vocabulary_is_refused():
 
 def test_split_rescale_is_accepted_silently():
     """A re-fetch across a split rewrites every earlier bar; none of it is a restatement."""
-    bars, actions = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
+    bars, actions, *_ = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
     incoming = [b.model_copy(update={"fetched_at": REFETCHED}) for b in bars]
     # Sessions before the split date were rewritten tenfold; the split day already traded at the
     # new ratio, so its bar and the ones after it are unchanged.
@@ -193,7 +193,7 @@ def test_split_rescale_is_accepted_silently():
 
 def test_bar_on_the_split_date_is_already_post_split():
     """The split day trades at the new ratio, so a tenfold change there is a real restatement."""
-    bars, actions = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
+    bars, actions, *_ = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
     split_day = next(b for b in bars if b.bar_date == SPLIT_DATE)
     rescaled = pre_split_vintage(split_day)
 
@@ -206,7 +206,7 @@ def test_bar_on_the_split_date_is_already_post_split():
 
 def test_unexplained_change_is_detected():
     """A close that moved by something other than the split factor is reported, field by field."""
-    bars, actions = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
+    bars, actions, *_ = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
     first = bars[0]
     stored = pre_split_vintage(first)
     incoming = first.model_copy(update={"close": first.close * 1.02, "fetched_at": REFETCHED})
@@ -225,7 +225,7 @@ def test_unexplained_change_is_detected():
 
 def test_change_with_no_corporate_action_at_all_is_detected():
     """With an empty action list there is nothing to explain a move, so it is a restatement."""
-    bars, _ = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
+    bars, *_ = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
     first = bars[0]
     incoming = first.model_copy(update={"close": first.close + 1.0, "fetched_at": REFETCHED})
 
@@ -236,7 +236,7 @@ def test_change_with_no_corporate_action_at_all_is_detected():
 
 def test_float_noise_is_ignored():
     """A drift well inside the relative tolerance is rounding, not a rewrite."""
-    bars, _ = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
+    bars, *_ = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
     first = bars[0]
     nudged = first.model_copy(
         update={
@@ -278,7 +278,7 @@ def test_tolerance_is_relative_not_absolute():
 
 def test_a_field_appearing_or_vanishing_is_a_restatement():
     """A source that stops reporting volume has changed the record, not merely omitted it."""
-    bars, _ = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
+    bars, *_ = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
     first = bars[0]
     without_volume = first.model_copy(update={"volume": None, "fetched_at": REFETCHED})
 
@@ -290,7 +290,7 @@ def test_a_field_appearing_or_vanishing_is_a_restatement():
 
 def test_split_dated_before_the_bar_does_not_excuse_a_change():
     """Only splits after the bar rescale it; an earlier one explains nothing."""
-    bars, _ = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
+    bars, *_ = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
     last = bars[-1]
     stored = pre_split_vintage(last)
 
@@ -321,7 +321,7 @@ def pre_dividend_vintage(bar: Bar) -> Bar:
 
 
 def test_a_dividend_after_the_bar_explains_a_lower_adj_close():
-    bars, _ = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
+    bars, *_ = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
     before = [b for b in bars if b.bar_date < DIVIDEND_DATE]
     for bar in before:
         incoming = bar.model_copy(update={"fetched_at": REFETCHED})
@@ -329,7 +329,7 @@ def test_a_dividend_after_the_bar_explains_a_lower_adj_close():
 
 
 def test_a_dividend_and_a_split_after_the_bar_explain_both_rescales_together():
-    bars, _ = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
+    bars, *_ = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
     first = bars[0]
     stored = pre_dividend_vintage(pre_split_vintage(first))
     incoming = first.model_copy(update={"fetched_at": REFETCHED})
@@ -337,7 +337,7 @@ def test_a_dividend_and_a_split_after_the_bar_explain_both_rescales_together():
 
 
 def test_an_adj_close_change_is_not_explained_by_a_dividend_on_or_before_the_bar():
-    bars, _ = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
+    bars, *_ = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
     on = next(b for b in bars if b.bar_date == DIVIDEND_DATE)
     incoming = on.model_copy(update={"fetched_at": REFETCHED})
     detected = detect_restatements(pre_dividend_vintage(on), incoming, [dividend()])
@@ -345,7 +345,7 @@ def test_an_adj_close_change_is_not_explained_by_a_dividend_on_or_before_the_bar
 
 
 def test_a_dividend_does_not_explain_a_higher_adj_close_or_one_beside_a_changed_close():
-    bars, _ = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
+    bars, *_ = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
     first = bars[0]
     assert first.adj_close is not None
     raised = first.model_copy(update={"adj_close": first.adj_close * 1.01, "fetched_at": REFETCHED})
@@ -364,7 +364,7 @@ def test_a_dividend_does_not_explain_a_higher_adj_close_or_one_beside_a_changed_
 
 def test_comparing_two_different_bars_is_refused():
     """Two vintages of one bar, or nothing: a key mismatch is a caller bug, not a restatement."""
-    bars, _ = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
+    bars, *_ = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
 
     with pytest.raises(BarKeyMismatch):
         detect_restatements(bars[0], bars[1], [])
@@ -372,7 +372,7 @@ def test_comparing_two_different_bars_is_refused():
 
 def test_consecutive_splits_compound():
     """Two splits after a bar rescale it by their product, and that is still no restatement."""
-    bars, _ = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
+    bars, *_ = bars_from_yahoo(NVDA, yahoo_frame(), FETCHED)
     first = bars[0]
     actions = [split(4.0, date(2024, 6, 20)), split(10.0, SPLIT_DATE)]
     incoming = first.model_copy(
@@ -497,3 +497,77 @@ def test_market_chart_bars_compare_as_two_vintages():
     detected = detect_restatements(stored, incoming, [])
 
     assert [r.field for r in detected] == ["close"]
+
+
+YAHOO_COLUMNS = ["date", "Open", "High", "Low", "Close", "Adj Close", "Volume"]
+
+
+def test_a_negative_adj_close_is_read_as_absent_and_the_bar_kept():
+    """Yahoo back-adjusts a dividend larger than the prior close into a negative adj_close.
+
+    That is not a price, but the close beside it is, so only the adj_close is dropped.
+    """
+    frame = FrameData(
+        columns=YAHOO_COLUMNS,
+        data=[
+            ["1980-03-17", 1.0, 1.1, 0.9, 1.05, -0.02, 100.0],
+            ["1980-03-18", 1.0, 1.1, 0.9, 1.06, 0.01, 100.0],
+        ],
+    )
+
+    read = bars_from_yahoo(NVDA, frame, FETCHED)
+
+    assert [(b.bar_date, b.close, b.adj_close) for b in read.bars] == [
+        (date(1980, 3, 17), 1.05, None),
+        (date(1980, 3, 18), 1.06, 0.01),
+    ]
+    assert read.nulled_adj_close == [date(1980, 3, 17)]
+    assert read.invalid == {}
+
+
+def test_an_invalid_bar_is_skipped_and_named_and_the_rest_kept():
+    frame = FrameData(
+        columns=YAHOO_COLUMNS,
+        data=[
+            ["2024-06-04", 1.0, 1.1, 0.9, -5.0, 1.0, 100.0],
+            ["2024-06-05", 1.0, 1.1, 0.9, 1.05, 1.0, 100.0],
+            ["2024-06-06", -1.0, 1.1, 0.9, 1.05, 1.0, 100.0],
+        ],
+    )
+
+    read = bars_from_yahoo(NVDA, frame, FETCHED)
+
+    assert [b.bar_date for b in read.bars] == [date(2024, 6, 5)]
+    assert set(read.invalid) == {date(2024, 6, 4), date(2024, 6, 6)}
+    assert "close is negative" in read.invalid[date(2024, 6, 4)]
+    assert "open is negative" in read.invalid[date(2024, 6, 6)]
+
+
+def test_a_bar_built_directly_still_refuses_a_negative_adj_close():
+    with pytest.raises(MalformedValue, match="adj_close is negative"):
+        Bar(
+            instrument_id=NVDA,
+            source=Source.YAHOO,
+            bar_date=date(2024, 6, 5),
+            close=1.0,
+            adj_close=-1.0,
+            fetched_at=FETCHED,
+        )
+
+
+@pytest.mark.parametrize(("old", "new"), [(None, 1.0), (1.0, None)])
+def test_an_adj_close_appearing_or_dropped_is_no_restatement(old: float | None, new: float | None):
+    """A nulled adj_close is cointoss's reading of a bad Yahoo value, not a change in history."""
+    stored = Bar(
+        instrument_id=NVDA,
+        source=Source.YAHOO,
+        bar_date=date(2024, 6, 5),
+        close=1.0,
+        adj_close=old,
+        fetched_at=FETCHED,
+    )
+    incoming = stored.model_copy(update={"adj_close": new, "fetched_at": REFETCHED})
+
+    assert detect_restatements(stored, incoming, []) == []
+    moved = incoming.model_copy(update={"close": 2.0})
+    assert [r.field for r in detect_restatements(stored, moved, [])] == ["close"]

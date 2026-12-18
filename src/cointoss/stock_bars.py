@@ -53,7 +53,14 @@ from cointoss.instrument import (
     InstrumentType,
     Source,
 )
-from cointoss.prices import Bar, CorporateAction, PriceError, as_utc, bars_from_yahoo
+from cointoss.prices import (
+    Bar,
+    CorporateAction,
+    PriceError,
+    YahooHistory,
+    as_utc,
+    bars_from_yahoo,
+)
 from cointoss.sources.yahoofinance import NoSuchTicker, get_prices_batch
 from cointoss.store import Store
 
@@ -63,6 +70,7 @@ __all__ = [
     "WINDOW_DAYS",
     "YAHOO_INTERVAL",
     "StockBarsReport",
+    "log_yahoo_caveats",
     "stock_bars",
 ]
 
@@ -88,8 +96,10 @@ class StockBarsReport(BaseModel):
 
     `targets` counts the stocks covered. `full` are those whose whole history was written, new
     or after a split or dividend; `bars` counts bars written, overwritten ones included, and
-    `actions` the Corporate Actions newly stored. `failed` maps a stock Yahoo gave no history
-    or an unreadable one this run to why; `skipped` maps one with no Yahoo ticker to why.
+    `actions` the Corporate Actions newly stored. `failed` maps a stock Yahoo gave no history,
+    an unreadable one or one with no valid session this run to why; `skipped` maps one with no
+    Yahoo ticker to why. `invalid_bars` counts each stock's sessions skipped as invalid, such as
+    a negative close; a negative `adj_close` alone is read as absent, not counted.
     """
 
     model_config: ClassVar[ConfigDict] = ConfigDict(frozen=True)
@@ -102,6 +112,7 @@ class StockBarsReport(BaseModel):
     restatements: int = 0
     failed: dict[InstrumentId, str] = {}
     skipped: dict[InstrumentId, str] = {}
+    invalid_bars: dict[InstrumentId, int] = {}
 
 
 @dataclass(frozen=True)
@@ -152,6 +163,7 @@ async def stock_bars(
         restatements=run.restatements,
         failed=run.failed,
         skipped=skipped,
+        invalid_bars=run.invalid_bars,
     )
     log.info(
         "stock bars %s: %d targets, %d full, %d bars, %d actions, %d restatements, "
@@ -166,6 +178,21 @@ async def stock_bars(
         len(report.skipped),
     )
     return report
+
+
+def log_yahoo_caveats(who: str, instrument_id: InstrumentId, read: YahooHistory) -> None:
+    """Log what `bars_from_yahoo` read with a caveat: nulled `adj_close`, skipped sessions."""
+    if read.nulled_adj_close:
+        log.info(
+            "%s: %s: negative adj_close read as absent on %d sessions, %s to %s",
+            who,
+            instrument_id,
+            len(read.nulled_adj_close),
+            min(read.nulled_adj_close),
+            max(read.nulled_adj_close),
+        )
+    for day, why in sorted(read.invalid.items()):
+        log.warning("%s: %s: %s skipped: %s", who, instrument_id, day, why)
 
 
 def _targets(
@@ -246,6 +273,7 @@ class _Run:
     actions: int
     restatements: int
     failed: dict[InstrumentId, str]
+    invalid_bars: dict[InstrumentId, int]
     _last_yahoo: float
 
     def __init__(self, store: Store, moment: datetime, session: date, lock: WriteLock) -> None:
@@ -258,6 +286,7 @@ class _Run:
         self.actions = 0
         self.restatements = 0
         self.failed = {}
+        self.invalid_bars = {}
         self._last_yahoo = float("-inf")
 
     async def fetch(
@@ -292,16 +321,25 @@ class _Run:
     def _settled(
         self, instrument_id: InstrumentId, frame: FrameData
     ) -> tuple[list[Bar], list[CorporateAction]] | None:
-        """The frame's bars and actions through the session; None, logged, if unreadable."""
+        """The frame's bars and actions through the session; None, logged, if unreadable.
+
+        Sessions skipped as invalid are counted, and a frame with no valid session is a failure.
+        """
         try:
-            bars, actions = bars_from_yahoo(instrument_id, frame, self.moment)
+            read = bars_from_yahoo(instrument_id, frame, self.moment)
         except PriceError as exc:
             log.warning("stock bars: Yahoo frame for %s unreadable: %s", instrument_id, exc)
             self.failed[instrument_id] = f"Yahoo frame: {exc}"
             return None
+        log_yahoo_caveats("stock bars", instrument_id, read)
+        if read.invalid:
+            self.invalid_bars[instrument_id] = len(read.invalid)
+        if read.invalid and not read.bars:
+            self.failed[instrument_id] = f"Yahoo frame: no valid session in {len(read.invalid)}"
+            return None
         return (
-            [b for b in bars if b.bar_date <= self.session],
-            [a for a in actions if a.action_date <= self.session],
+            [b for b in read.bars if b.bar_date <= self.session],
+            [a for a in read.actions if a.action_date <= self.session],
         )
 
     def _stored_actions(self, instrument_id: InstrumentId) -> set[tuple[Source, date, str]]:

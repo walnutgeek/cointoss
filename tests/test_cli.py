@@ -25,8 +25,11 @@ from woodglue.cli import load_namespaces
 from woodglue.config import load_config
 
 from cointoss.app import BACKFILL_TRIGGER, STOCK_SWEEP_TRIGGER, SWEEP_TRIGGER, sweep_lock
+from cointoss.backfill import BackfillReport
 from cointoss.cli import EXPLORER_SCRIPT, explorer_ui, main, render_unit
 from cointoss.config import DEFAULT_UNIVERSES, HOME_ENV, Settings
+from cointoss.instrument import InstrumentId
+from cointoss.stock_bars import StockBarsReport
 from cointoss.store import Store
 from tests.test_stock_sweep import sources as stock_sources
 
@@ -274,6 +277,29 @@ def test_backfill_reports_what_it_filled(home: Path, capsys: pytest.CaptureFixtu
         "stock bars 2026-09-29: 0 stocks, 0 whole histories, 0 bars, 0 corporate actions, "
         "0 restatements",
     ]
+
+
+def test_backfill_reports_invalid_sessions_skipped(home: Path, capsys: pytest.CaptureFixture[str]):
+    assert run(capsys, "init", "--data-dir", str(home))[0] == 0
+    btc, nvda = InstrumentId("crypto.native.btc"), InstrumentId("stock.us.nvda")
+    report = BackfillReport(
+        at=AT,
+        days=90,
+        targets=1,
+        coingecko_bars=0,
+        yahoo_bars=0,
+        paired=[],
+        rejected={},
+        failed={},
+        skipped={},
+        invalid_bars={btc: 2},
+        stocks=StockBarsReport(session=AT.date(), invalid_bars={nvda: 1}),
+    )
+    with patch("cointoss.cli.CointossApp.backfill", AsyncMock(return_value=report)):
+        code, out = run(capsys, "backfill", "--data-dir", str(home), "--days", "90")
+    assert code == 0, out
+    assert "  stock.us.nvda: 1 invalid session skipped" in out
+    assert "  crypto.native.btc: 2 invalid sessions skipped" in out
 
 
 @pytest.mark.parametrize(("days", "init", "message"), [("30", True, "90"), ("90", False, "init")])

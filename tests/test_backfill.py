@@ -481,3 +481,39 @@ async def test_a_failure_at_each_source_is_reported_under_each(store: Store):
 
     assert set(report.failed[btc]) == {CG, YH}
     assert "is negative" in report.failed[btc][CG]
+
+
+def broken(frame: FrameData, rows: slice) -> FrameData:
+    """`frame` with a negative close on `rows`."""
+    data = [list(row) for row in frame.data]
+    for row in data[rows]:
+        row[frame.columns.index("Close")] = -1.0
+    return FrameData(columns=frame.columns, data=data)
+
+
+async def test_an_invalid_yahoo_session_is_skipped_and_counted_and_the_pair_kept(
+    store: Store, monkeypatch: pytest.MonkeyPatch
+):
+    seed(store)
+    monkeypatch.setitem(YAHOO, "BTC-USD", broken(YAHOO["BTC-USD"], slice(0, 1)))
+    with sources():
+        report = await run(store)
+
+    assert BTC in report.paired and BTC not in report.failed
+    assert report.invalid_bars == {BTC: 1}
+    dates = stamped(store, BTC, YH)
+    assert dates[0] == YAHOO_START + timedelta(days=1)
+    assert len(dates) == (TODAY - YAHOO_START).days - 1
+
+
+async def test_a_paired_coins_yahoo_history_with_no_valid_session_fails(
+    store: Store, monkeypatch: pytest.MonkeyPatch
+):
+    seed(store)
+    with sources():
+        await run(store)
+    monkeypatch.setitem(YAHOO, "BTC-USD", broken(YAHOO["BTC-USD"], slice(None)))
+    with sources():
+        report = await run(store, AT + timedelta(days=1))
+
+    assert "no valid session" in report.failed[BTC][YH]

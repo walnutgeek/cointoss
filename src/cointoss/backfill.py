@@ -73,6 +73,7 @@ from cointoss.instrument import (
 from cointoss.prices import (
     Bar,
     CorporateAction,
+    MalformedValue,
     PriceError,
     as_utc,
     bars_from_market_chart,
@@ -80,7 +81,7 @@ from cointoss.prices import (
 )
 from cointoss.sources.coingecko import MARKET_CHART_MAX_DAYS, CoinGeckoClient, MarketChart
 from cointoss.sources.yahoofinance import NoSuchTicker, get_prices, search_pairs
-from cointoss.stock_bars import StockBarsReport, stock_bars
+from cointoss.stock_bars import StockBarsReport, log_yahoo_caveats, stock_bars
 from cointoss.stocks import session_date
 from cointoss.store import Store
 
@@ -152,7 +153,8 @@ class BackfillReport(BaseModel):
     Instrument whose pair was tried and refused, or has no Yahoo history, to why. `failed` maps
     an Instrument to each source whose fetch failed and why, which leaves its dates for the
     next run. `skipped` maps a coin that cannot be backfilled, with no CoinGecko id, to why.
-    `targets` counts the coins; `stocks` is what the stock path did.
+    `invalid_bars` counts each coin's Yahoo sessions skipped as invalid, such as a negative
+    close. `targets` counts the coins; `stocks` is what the stock path did.
     """
 
     model_config: ClassVar[ConfigDict] = ConfigDict(frozen=True)
@@ -166,6 +168,7 @@ class BackfillReport(BaseModel):
     rejected: dict[InstrumentId, str]
     failed: dict[InstrumentId, dict[Source, str]]
     skipped: dict[InstrumentId, str]
+    invalid_bars: dict[InstrumentId, int] = {}
     stocks: StockBarsReport
 
 
@@ -242,6 +245,7 @@ async def backfill(
         rejected=run.rejected,
         failed=run.failed,
         skipped=run.skipped,
+        invalid_bars=run.invalid_bars,
         stocks=stocks,
     )
 
@@ -284,6 +288,7 @@ class _Run:
     rejected: dict[InstrumentId, str]
     failed: dict[InstrumentId, dict[Source, str]]
     skipped: dict[InstrumentId, str]
+    invalid_bars: dict[InstrumentId, int]
     _last_yahoo: float
 
     def __init__(
@@ -300,6 +305,7 @@ class _Run:
         self.rejected = {}
         self.failed = {}
         self.skipped = {}
+        self.invalid_bars = {}
         self._last_yahoo = float("-inf")
 
     def _fail(self, instrument_id: InstrumentId, source: Source, why: str) -> None:
@@ -417,11 +423,19 @@ class _Run:
     def _settled(
         self, instrument_id: InstrumentId, frame: FrameData
     ) -> tuple[list[Bar], list[CorporateAction]]:
-        """The frame's bars and actions for sessions before today, which have closed."""
-        bars, actions = bars_from_yahoo(instrument_id, frame, self.moment)
+        """The frame's bars and actions for sessions before today, which have closed.
+
+        Sessions skipped as invalid are counted; with no valid session it raises `PriceError`.
+        """
+        read = bars_from_yahoo(instrument_id, frame, self.moment)
+        log_yahoo_caveats("backfill", instrument_id, read)
+        if read.invalid:
+            self.invalid_bars[instrument_id] = len(read.invalid)
+            if not read.bars:
+                raise MalformedValue(f"no valid session in {len(read.invalid)}")
         return (
-            [b for b in bars if b.bar_date < self.today],
-            [a for a in actions if a.action_date < self.today],
+            [b for b in read.bars if b.bar_date < self.today],
+            [a for a in read.actions if a.action_date < self.today],
         )
 
     async def _pair(

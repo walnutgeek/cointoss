@@ -144,7 +144,7 @@ from cointoss.config import (
     ensure_universes,
     resolve_data_dir,
 )
-from cointoss.instrument import Source
+from cointoss.instrument import InstrumentId, Source
 from cointoss.notebook import NOTEBOOK_UI, jupyterlab_installed
 from cointoss.notebook import ui_entry as notebook_ui_entry
 from cointoss.portable import PortablePortfolio
@@ -687,6 +687,7 @@ def cmd_backfill(data_dir: Path, days: int) -> int:
     ):
         for instrument_id, why in sorted(why_by_id.items()):
             print(f"  {instrument_id}: {label} {why}")
+    _print_invalid_bars(report.invalid_bars)
     return 0
 
 
@@ -725,6 +726,12 @@ def _print_stock_bars(report: StockBarsReport) -> None:
     for label, why_by_id in (("FAILED", report.failed), ("skipped", report.skipped)):
         for instrument_id, why in sorted(why_by_id.items()):
             print(f"  {instrument_id}: {label} {why}")
+    _print_invalid_bars(report.invalid_bars)
+
+
+def _print_invalid_bars(counts: dict[InstrumentId, int]) -> None:
+    for instrument_id, count in sorted(counts.items()):
+        print(f"  {instrument_id}: {count} invalid session{'' if count == 1 else 's'} skipped")
 
 
 def _server(data_dir: Path) -> tuple[int | None, str]:

@@ -410,3 +410,65 @@ async def test_named_instruments_are_the_only_targets_member_or_not(store: Store
     assert yahoo.calls == [(["AAA"], "max", None)]
     assert (report.targets, report.full) == (1, [AAA])
     assert yahoo_bars(store, BBB) == {}
+
+
+def broken_closes(yahoo: FakeYahoo, rows: slice) -> Any:
+    """`yahoo`, with a negative close on the `rows` of AAA's frame."""
+
+    def fetch(tickers: list[str], **kwargs: Any) -> dict[str, FrameData | NoSuchTicker]:
+        frames = yahoo(tickers, **kwargs)
+        frame = frames["AAA"]
+        assert isinstance(frame, FrameData)
+        for row in frame.data[rows]:
+            row[frame.columns.index("Close")] = -1.0
+        return frames
+
+    return fetch
+
+
+async def test_a_dividend_above_the_prior_close_keeps_the_history_without_its_adj_close(
+    store: Store, yahoo: FakeYahoo
+):
+    """Yahoo's back-adjustment goes negative before such a dividend; the closes still stand."""
+    ex = date(2026, 6, 1)
+    yahoo.listed["AAA"] = Listed(100.0, dividends={ex: 150.0})
+    stocks(store, "AAA")
+    session = date(2026, 11, 20)
+    members(store, session, AAA)
+
+    report = await run(store, yahoo, session)
+
+    held = yahoo_bars(store, AAA)
+    assert sorted(held) == weekdays(FIRST, session)
+    assert all(b.adj_close is None for d, b in held.items() if d < ex)
+    assert all(b.adj_close is not None for d, b in held.items() if d >= ex)
+    assert report.failed == {} and report.invalid_bars == {}
+
+
+async def test_an_invalid_session_is_skipped_and_counted_and_the_rest_written(
+    store: Store, yahoo: FakeYahoo, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setattr("cointoss.stock_bars.get_prices_batch", broken_closes(yahoo, slice(0, 1)))
+    stocks(store, "AAA")
+    session = date(2026, 11, 20)
+    members(store, session, AAA)
+
+    report = await run(store, yahoo, session)
+
+    assert sorted(yahoo_bars(store, AAA)) == weekdays(FIRST, session)[1:]
+    assert report.invalid_bars == {AAA: 1}
+    assert report.failed == {}
+
+
+async def test_a_history_with_no_valid_session_fails(
+    store: Store, yahoo: FakeYahoo, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setattr("cointoss.stock_bars.get_prices_batch", broken_closes(yahoo, slice(None)))
+    stocks(store, "AAA")
+    session = date(2026, 11, 20)
+    members(store, session, AAA)
+
+    report = await run(store, yahoo, session)
+
+    assert yahoo_bars(store, AAA) == {}
+    assert "no valid session" in report.failed[AAA]
