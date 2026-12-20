@@ -34,7 +34,7 @@ import yaml
 from lythonic.compose.namespace import Namespace
 from typing_extensions import override
 from woodglue.access import ANONYMOUS, Caller, Grant, current_caller, resolve_roles
-from woodglue.apps.rpc import _serialize_result  # pyright: ignore[reportPrivateUsage]
+from woodglue.apps.rpc import serialize_result
 from woodglue.apps.server import create_app
 from woodglue.auth_store import AuthStore
 from woodglue.cli import load_namespaces
@@ -115,7 +115,7 @@ def frame(
     """A Dataset as woodglue would put it on the wire for `caller`, parsed back into records."""
     with acting_as(caller):
         result = ns.get("data:frame")(dataset=dataset, params=params)
-    answer = json.loads(json.dumps(_serialize_result(result)))
+    answer = json.loads(json.dumps(serialize_result(result)))
     return [dict(zip(answer["columns"], row, strict=True)) for row in answer["data"]]
 
 

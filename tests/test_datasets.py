@@ -29,7 +29,7 @@ from lythonic.compose.namespace import Namespace
 from lythonic.exposure import ExposureMatrixBuilder
 from lythonic.universe import Universe
 from typing_extensions import override
-from woodglue.apps.rpc import _serialize_result  # pyright: ignore[reportPrivateUsage]
+from woodglue.apps.rpc import serialize_result
 from woodglue.apps.server import create_app
 from woodglue.cli import load_namespaces
 from woodglue.client import WoodglueClient
@@ -169,7 +169,7 @@ def ns(data_dir: Path) -> Namespace:
 def frame(ns: Namespace, dataset: str, **params: Any) -> list[dict[str, Any]]:
     """A Dataset as woodglue would put it on the wire, parsed back into records."""
     answer = json.loads(
-        json.dumps(_serialize_result(ns.get("data:frame")(dataset=dataset, params=params)))
+        json.dumps(serialize_result(ns.get("data:frame")(dataset=dataset, params=params)))
     )
     return [dict(zip(answer["columns"], row, strict=True)) for row in answer["data"]]
 
@@ -182,7 +182,7 @@ def pick(rows: list[dict[str, Any]], *names: str) -> list[tuple[Any, ...]]:
 
 
 def test_datasets_lists_each_with_typed_columns_and_a_params_schema(ns: Namespace):
-    listed = _serialize_result(ns.get("data:datasets")())
+    listed = serialize_result(ns.get("data:datasets")())
     assert [d["name"] for d in listed] == [
         "instruments",
         "industries",

@@ -35,7 +35,7 @@ def explorer(data_dir: str, user_id: str) -> None:
 
     from lythonic.compose.namespace import Namespace
     from pydantic import TypeAdapter
-    from woodglue.apps.rpc import _serialize_result  # pyright: ignore[reportPrivateUsage]
+    from woodglue.apps.rpc import serialize_result
     from woodglue.rpc_errors import WoodglueRpcError
     from woodglue.ui_support import ViewingUser
 
@@ -54,7 +54,7 @@ def explorer(data_dir: str, user_id: str) -> None:
                 result = ns.get(f"data:{node}")(**params)
             except ApiError as exc:
                 raise WoodglueRpcError(exc.code, str(exc)) from None
-            raw: object = json.loads(json.dumps(_serialize_result(result)))
+            raw: object = json.loads(json.dumps(serialize_result(result)))
             if return_type is None:
                 return raw
             return TypeAdapter[object](return_type).validate_python(raw)

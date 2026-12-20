@@ -31,7 +31,7 @@ from lythonic.compose.namespace import Namespace
 from lythonic.compose.trigger import TriggerManager, TriggerStore
 from pydantic import BaseModel
 from typing_extensions import override
-from woodglue.apps.rpc import _serialize_result  # pyright: ignore[reportPrivateUsage]
+from woodglue.apps.rpc import serialize_result
 from woodglue.apps.server import create_app
 from woodglue.cli import load_namespaces
 from woodglue.config import NamespaceEntry
@@ -142,7 +142,7 @@ def market(at: datetime, pages: list[Page]) -> Iterator[MagicMock]:
 
 def as_json(value: Any) -> Any:
     """What woodglue's JSON-RPC handler would put on the wire, parsed back."""
-    return json.loads(json.dumps(_serialize_result(value)))
+    return json.loads(json.dumps(serialize_result(value)))
 
 
 @pytest.fixture

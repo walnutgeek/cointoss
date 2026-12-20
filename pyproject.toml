@@ -30,7 +30,7 @@ classifiers = [
 # ---- Main dependencies ----
 
 dependencies = [
-    "woodglue>=0.0.12",
+    "woodglue>=0.0.13",
     "tornado>=6.6",
     "lythonic>=0.0.29",
     "yfinance>=1.4.1",
