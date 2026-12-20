@@ -147,3 +147,15 @@ def test_call_works_inside_a_running_event_loop(served: Instance, monkeypatch: p
         return call("list_portfolios")
 
     assert [p.name for p in asyncio.run(cell())] == ["main", "paper"]
+
+
+def test_submit_runs_a_node_as_an_operation_and_wait_returns_it_typed(served: Instance):
+    with Client(data_dir=served.home) as client:
+        bare = client.submit("list_portfolios")
+        full = client.submit("cointoss.data:export_portfolio", portfolio_id=999)
+        assert bare.method == full.method.replace("export_portfolio", "list_portfolios")
+        listed = client.wait(bare.id)
+        assert [p.name for p in listed] == ["main", "paper"]
+        assert all(isinstance(p, Portfolio) for p in listed)
+        with pytest.raises(NotFound):
+            client.wait(full.id)

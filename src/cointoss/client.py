@@ -28,16 +28,25 @@ Calls block, inside a running event loop too, as in a Jupyter kernel: `Client` i
 `SyncWoodglueClient`, which runs its own loop in a thread. Close a `Client`, or use it as a
 context manager; the module functions open and close one per call. Needs pandas, from the
 `notebook` or `ui` extra.
+
+A node slower than an HTTP round trip, such as `ensure_history`'s first fetch, runs as a
+woodglue Operation, kept by the server until its result is read:
+
+    with Client() as c:
+        ops = [c.submit("ensure_history", instrument=s) for s in ("BTC", "ETH")]
+        outcomes = [c.wait(op.id) for op in ops]  # each a typed HistoryOutcome
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
-from types import TracebackType
 from typing import TYPE_CHECKING, Any
 
 from lythonic.frame import FrameData
+from typing_extensions import override
 from woodglue.client import SyncWoodglueClient
+from woodglue.operations import Operation
 
 from cointoss.cli import Endpoint, resolve_endpoint
 from cointoss.config import resolve_data_dir
@@ -46,13 +55,29 @@ from cointoss.datasets import DEFAULT_NAMESPACE, DatasetView, columns_of, typed_
 if TYPE_CHECKING:
     import pandas as pd
 
-__all__ = ["Client", "call", "datasets", "frame"]
+__all__ = ["Client", "call", "datasets", "frame", "qualified"]
 
 
-class Client:
-    """A server and the token to call it with, resolved once, and a connection to it.
+def qualified(namespace: str, method: str) -> str:
+    """`method` as the server names it: a bare node name is qualified with `namespace`.
 
-    Any of `url`, `token` and `data_dir` left out is resolved as the module docstring says.
+    >>> qualified("cointoss.data", "search")
+    'cointoss.data:search'
+    >>> qualified("cointoss.data", "system.list_operations")
+    'system.list_operations'
+    >>> qualified("cointoss.data", "cointoss.data:frame")
+    'cointoss.data:frame'
+    """
+    return method if "." in method or ":" in method else f"{namespace}:{method}"
+
+
+class Client(SyncWoodglueClient):
+    """woodglue's blocking client for a server and token resolved as the module docstring says.
+
+    Any of `url`, `token` and `data_dir` left out is resolved that way. A bare node name given to
+    `call` or `submit` is qualified with `namespace`; a name holding a `.` or `:`, such as
+    `system.list_operations`, is sent as given. Everything else, `wait`, `get_operation` and the
+    rest of woodglue's Operations API included, is `SyncWoodglueClient`'s own.
     """
 
     endpoint: Endpoint
@@ -69,17 +94,30 @@ class Client:
         home = resolve_data_dir(data_dir).expanduser().absolute()
         self.endpoint = resolve_endpoint(home, url, token)
         self.namespace = namespace
-        self._client: SyncWoodglueClient = SyncWoodglueClient(
-            self.endpoint.url, token=self.endpoint.token
-        )
+        super().__init__(self.endpoint.url, token=self.endpoint.token)
 
-    def call(self, method: str, /, *, return_type: Any = None, **params: Any) -> Any:
-        """Node `method` of the cointoss namespace called with `params`, its result typed.
+    @override
+    def call(
+        self,
+        method: str,
+        *,
+        return_type: Any = None,
+        resolver: Callable[[str], type | None] | None = None,
+        **kwargs: Any,
+    ) -> Any:
+        """Node `method` called with `kwargs`, its result typed.
 
         `return_type` None takes the type the server's spec declares; any other annotation
         overrides it, and `Any` returns raw JSON.
         """
-        return self._client.call(f"{self.namespace}:{method}", return_type=return_type, **params)
+        return super().call(
+            qualified(self.namespace, method), return_type=return_type, resolver=resolver, **kwargs
+        )
+
+    @override
+    def submit(self, method: str, /, operation_id: str | None = None, **params: Any) -> Operation:
+        """Node `method` started in the background; `wait(op.id)` returns its typed result."""
+        return super().submit(qualified(self.namespace, method), operation_id, **params)
 
     def datasets(self) -> list[dict[str, Any]]:
         """Every Dataset: its name, description, columns and params JSON Schema."""
@@ -94,20 +132,10 @@ class Client:
         data: FrameData = self.call("frame", return_type=FrameData, dataset=name, params=params)
         return typed_frame(data, columns_of(described, name))
 
-    def close(self) -> None:
-        """Stop the connection's thread. Idempotent."""
-        self._client.close()
-
+    @override
     def __enter__(self) -> Client:
+        super().__enter__()
         return self
-
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        tb: TracebackType | None,
-    ) -> None:
-        self.close()
 
 
 def call(method: str, /, *, return_type: Any = None, **params: Any) -> Any:

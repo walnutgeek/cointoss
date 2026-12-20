@@ -14,6 +14,7 @@ import json
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -22,10 +23,13 @@ import pytest
 import yaml
 from tornado.httpserver import HTTPServer
 from tornado.testing import bind_unused_port
+from woodglue.apps.operation_runner import OperationRunner
 from woodglue.apps.server import create_app
+from woodglue.apps.system_api import build_system_namespace
 from woodglue.auth_store import AuthStore
 from woodglue.cli import load_namespaces
-from woodglue.config import load_config
+from woodglue.config import NamespaceEntry, load_config
+from woodglue.operations import OperationStore
 
 from cointoss.app import PORTFOLIO_GRANTS, PORTFOLIO_ROLE
 from cointoss.cli import main
@@ -68,7 +72,14 @@ def serving(home: Path, uis: dict[str, Any] | None = None) -> Iterator[AuthStore
 
     def serve() -> None:
         asyncio.set_event_loop(loop)
-        server = HTTPServer(create_app(namespaces, config=config, auth_store=auth))
+        # The system namespace and its Operations, mounted as `wgl start` mounts them. The
+        # store's SQLite connection is made here, on the thread that serves it.
+        ttl = timedelta(hours=config.operations.ttl_hours)
+        operations = OperationRunner(OperationStore(home / "operations.db", ttl=ttl))
+        system = build_system_namespace(namespaces, None, auth, operations=operations)
+        namespaces["system"] = (system, NamespaceEntry(gref="builtin:system", expose_api=True))
+        app = create_app(namespaces, config=config, auth_store=auth, operations=operations)
+        server = HTTPServer(app)
         server.add_sockets([sock])
         started.set()
         loop.run_forever()
