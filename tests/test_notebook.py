@@ -239,12 +239,19 @@ def test_the_reconstruct_example_runs_top_to_bottom_and_imports(monkeypatch: pyt
     monkeypatch.setattr("cointoss.search.COIN_LIST", listed)
 
     async def nothing_fetched(
-        store: Store, instrument_id: InstrumentId, at: Any, *, minted: bool, lock: Any
+        store: Store,
+        instrument_id: InstrumentId,
+        at: Any,
+        *,
+        minted: bool,
+        refresh: bool,
+        lock: Any,
     ) -> HistoryOutcome:
-        del store, at, lock
+        del store, at, refresh, lock
         return HistoryOutcome(
             instrument_id=instrument_id,
             minted=minted,
+            fetched=False,
             bars_written=0,
             first_date=None,
             last_date=None,

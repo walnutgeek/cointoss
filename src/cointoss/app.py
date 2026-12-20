@@ -921,7 +921,11 @@ class CointossApp(NamespaceFragment):
 
     @nsnode(tags=["api"], requires=WRITE_ACTION)
     async def ensure_history(
-        self, instrument: str, source: str = Source.COINGECKO, coingecko_id: str | None = None
+        self,
+        instrument: str,
+        source: str = Source.COINGECKO,
+        coingecko_id: str | None = None,
+        refresh: bool = False,
     ) -> HistoryOutcome:
         """Pin an Instrument as `add_trade` does and fill its missing bars now (`cointoss.history`).
 
@@ -929,7 +933,8 @@ class CointossApp(NamespaceFragment):
         Instrument Candidate passes straight in. Behind the `write` Required Action, since it
         stores Instruments and bars, but owns nothing, so it runs for any Caller. The Instrument
         is not held in `portfolio-held`. Each write waits up to `SWEEP_LOCK_WAIT` seconds for
-        the sweep lock and raises `SweepInProgress` if it is still held then.
+        the sweep lock and raises `SweepInProgress` if it is still held then. An Instrument with
+        any bar is not fetched, its stored bars returned as they are, unless `refresh` is True.
         """
         now = as_utc(utcnow())
         typed_source = _choice(Source, source, "source")
@@ -945,6 +950,7 @@ class CointossApp(NamespaceFragment):
                 named,
                 now,
                 minted=named not in known,
+                refresh=refresh,
                 lock=lambda: sweep_lock_async(data_dir, wait),
             )
 

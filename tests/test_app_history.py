@@ -76,15 +76,17 @@ def stored(data_dir: Path) -> Store:
     return Store(data_dir / "cointoss.db")
 
 
-async def ensure_stock(ns: Namespace, symbol: str = "BRK-B") -> Any:
+async def ensure_stock(ns: Namespace, symbol: str = "BRK-B", *, refresh: bool = False) -> Any:
     with markets(STOCK_SWEEP_AT) as (_, history):
-        outcome = await ns.get("data:ensure_history")(instrument=symbol, source="yahoo")
+        outcome = await ns.get("data:ensure_history")(
+            instrument=symbol, source="yahoo", refresh=refresh
+        )
     return outcome, history
 
 
-async def ensure_coin(ns: Namespace, instrument: str) -> Any:
+async def ensure_coin(ns: Namespace, instrument: str, *, refresh: bool = False) -> Any:
     with coin_sources(), patch("cointoss.app.utcnow", return_value=AT):
-        return await ns.get("data:ensure_history")(instrument=instrument)
+        return await ns.get("data:ensure_history")(instrument=instrument, refresh=refresh)
 
 
 async def test_a_new_stock_symbol_is_pinned_and_gets_its_whole_yahoo_history(
@@ -92,7 +94,7 @@ async def test_a_new_stock_symbol_is_pinned_and_gets_its_whole_yahoo_history(
 ):
     outcome, history = await ensure_stock(ns)
 
-    assert (outcome.instrument_id, outcome.minted) == (BRK, True)
+    assert (outcome.instrument_id, outcome.minted, outcome.fetched) == (BRK, True, True)
     assert [c.kwargs.get("period") for c in history.call_args_list] == ["max"]
     assert history.call_args_list[0].args[0] == ["BRK-B"]
     assert outcome.bars_written == 2
@@ -105,11 +107,21 @@ async def test_a_new_stock_symbol_is_pinned_and_gets_its_whole_yahoo_history(
         assert store.load_universe(PORTFOLIO_HELD) is None
 
 
-async def test_a_second_call_writes_nothing(ns: Namespace):
+async def test_a_second_call_returns_the_stored_bars_without_fetching(ns: Namespace):
     await ensure_stock(ns)
     again, history = await ensure_stock(ns)
 
-    assert (again.instrument_id, again.minted, again.bars_written) == (BRK, False, 0)
+    assert (again.instrument_id, again.minted, again.fetched) == (BRK, False, False)
+    assert (again.bars_written, again.failed) == (0, {})
+    assert history.call_args_list == []
+    assert (again.first_date, again.last_date) == (SESSION - timedelta(days=1), SESSION)
+
+
+async def test_a_refresh_fetches_again_and_writes_nothing_already_stored(ns: Namespace):
+    await ensure_stock(ns)
+    again, history = await ensure_stock(ns, refresh=True)
+
+    assert (again.instrument_id, again.fetched, again.bars_written) == (BRK, True, 0)
     assert [c.kwargs.get("period") for c in history.call_args_list] == [None]
     assert (again.first_date, again.last_date) == (SESSION - timedelta(days=1), SESSION)
 
@@ -122,7 +134,7 @@ async def test_a_coin_with_only_coingecko_bars_gets_its_yahoo_pair_and_earlier_h
         kept = [swept(btc, "bitcoin", TODAY - timedelta(days=n)) for n in (0, 1)]
         store.upsert_bars(kept)
 
-    outcome = await ensure_coin(ns, str(btc))
+    outcome = await ensure_coin(ns, str(btc), refresh=True)
 
     with stored(data_dir) as store:
         yahoo = store.bars_for(btc, date.min, date.max, source=YH)
@@ -137,8 +149,22 @@ async def test_a_coin_with_only_coingecko_bars_gets_its_yahoo_pair_and_earlier_h
     assert (outcome.first_date, outcome.last_date) == (YAHOO_START, TODAY - timedelta(days=1))
     assert outcome.failed == {}
 
-    again = await ensure_coin(ns, str(btc))
-    assert again.bars_written == 0
+    again = await ensure_coin(ns, str(btc), refresh=True)
+    assert (again.fetched, again.bars_written) == (True, 0)
+
+
+async def test_a_coin_with_bars_is_not_fetched_unless_refreshed(ns: Namespace, data_dir: Path):
+    with stored(data_dir) as store:
+        btc = mint(store, "bitcoin")
+        store.upsert_bars([swept(btc, "bitcoin", TODAY)])
+
+    outcome = await ensure_coin(ns, str(btc))
+
+    with stored(data_dir) as store:
+        assert store.bars_for(btc, date.min, date.max, source=YH) == []
+        assert len(store.bars_for(btc, date.min, date.max, source=CG)) == 1
+    assert (outcome.fetched, outcome.bars_written, outcome.failed) == (False, 0, {})
+    assert (outcome.first_date, outcome.last_date) == (TODAY - timedelta(days=1),) * 2
 
 
 async def test_a_refused_yahoo_pair_is_reported_and_the_coingecko_history_kept(
