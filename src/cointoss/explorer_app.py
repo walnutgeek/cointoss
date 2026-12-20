@@ -40,6 +40,9 @@ from cointoss.explorer import (
 
 CACHE_TTL = dt.timedelta(minutes=10)
 CHART_SERIES = 10
+# Streamlit otherwise limits the picker to ten years either side of the default.
+DATE_MIN = dt.date(1900, 1, 1)
+DATE_MAX = dt.date(2100, 12, 31)
 """How many entities the chart draws until the viewer picks others."""
 
 
@@ -103,7 +106,14 @@ def _widget(widget: ParamWidget, key: str, viewer: str, client: ClientFactory) -
     match widget.kind:
         case WidgetKind.DATE:
             default = cast(dt.date, widget.default)
-            picked: Any = st.date_input(label, value=default, help=widget.help, key=key)
+            picked: Any = st.date_input(
+                label,
+                value=default,
+                min_value=DATE_MIN,
+                max_value=DATE_MAX,
+                help=widget.help,
+                key=key,
+            )
             return picked
         case WidgetKind.BOOL:
             return st.checkbox(label, value=bool(widget.default), help=widget.help, key=key)
