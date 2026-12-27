@@ -130,8 +130,8 @@ nav:
           - cointoss.notebook: reference/notebook.md
           - cointoss.cli: reference/cli.md
   - Releases:
+      - v0.0.5: release_notes/v0.0.5.md
       - v0.0.4: release_notes/v0.0.4.md
       - v0.0.3: release_notes/v0.0.3.md
-      - v0.0.2: release_notes/v0.0.2.md
       - "...": release_notes/index.md
   - Privacy: privacy.md
