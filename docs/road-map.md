@@ -4,7 +4,7 @@ Where cointoss is, where it is going, and what has to be decided before it gets 
 as directions change. Decisions that survive belong in `docs/adr/`; vocabulary belongs in
 `CONTEXT.md`. This file holds the parts that are still moving.
 
-Last updated: 2026-12-13, at `51b6639`.
+Last updated: 2026-12-27, at `0e6db6f`.
 
 ## Where we are
 
@@ -227,11 +227,30 @@ early, because accumulated history is the one thing that cannot be produced late
       (walnutgeek/woodglue#47) cover it with no cointoss-side store: `Client` is now a
       `SyncWoodglueClient`, so `submit` and `wait` are woodglue's, `call` and `submit` qualify a
       bare node name, and the reconstruct example submits every `ensure_history` and waits.
-10. **Returns, stored.** Whatever representation the estimator needs, beyond the derived-on-read
+10. **Extensions.** Decided 2026-12-27, in grilling; ADR-0012 to come with #54. An Extension is a
+   separate Python package, found through the `cointoss.extensions` entry point, whose manifest
+   (`cointoss.extension.Extension`) names its own woodglue namespace, if any, its UIs (any
+   `UiEntry`) and suggested Roles. It reaches cointoss only through the API as the Caller: a UI
+   with its Delegated Token through `cointoss.client`, a node through woodglue's in-process client
+   under `current_caller` (walnutgeek/woodglue#48), so a node-to-node call carries exactly the
+   Caller's Grants. It never imports `cointoss.store`; its own state, if any, is its own SQLite
+   file. `cointoss init` prints an installed Extension's snippets and never writes them. In order:
+   1. **The standard (#54).** ADR-0012, `cointoss.extension` (manifest, discovery, `init`
+      snippets and Role warnings), and a test that cointoss never imports an Extension.
+   2. **Import portfolio wizard (#55).** The sample, `cointoss_import_wizard`, a top-level
+      package in the cointoss wheel: a Streamlit wizard for `portfolio` users that takes
+      positions (`ticker, source, quantity, cost_per_share`), resolves them with `search`, loads
+      history with `ensure_history` as Operations, and imports a new Portfolio of `synthetic`
+      Trades or downloads the Portable Portfolio. Dates default to one the user picks.
+   3. **Purchase-date matching (#56).** Blocked by walnutgeek/woodglue#48. The wizard's own
+      `import_wizard` namespace with `plausible_dates`, reading bars as the Caller, and the
+      wizard step that picks each row's date from its Plausible Date Ranges. The reconstruct
+      notebook keeps its own copy.
+11. **Returns, stored.** Whatever representation the estimator needs, beyond the derived-on-read
    dataset of step 5.
-11. **The estimator.** Closes ADR-0005's gap so a covariance can be computed rather than only
+12. **The estimator.** Closes ADR-0005's gap so a covariance can be computed rather than only
     imported.
-12. **The FIGI mapping cache.** ADR-0006's `(universe_name, as_of)` key.
+13. **The FIGI mapping cache.** ADR-0006's `(universe_name, as_of)` key.
 
 ## Settled in grilling
 
@@ -266,6 +285,11 @@ The stock universe was grilled on 2026-11-28 and closed:
   lists, no hysteresis, plus `portfolio-held`.
 - **Stock bars, splits and dividends** - ADR-0009 amendment. Full history once, a trailing
   window daily, overwrite on a Corporate Action; never-overwrite stays CoinGecko's.
+
+Extensions were grilled on 2026-12-27 and closed (ADR-0012 with #54):
+
+- **What an Extension is and how it reaches cointoss** - a package by entry point, its own
+  namespace, API only as the Caller, opt-in wiring printed by `init`.
 
 ## Still open
 
