@@ -268,7 +268,7 @@ uis:
     label: Import portfolio
 auth:
   roles:
-    import_wizard: [view ui:import_wizard, call import_wizard, call cointoss, write cointoss]
+    import_wizard: [view ui:import_wizard, call cointoss, write cointoss, call import_wizard]
 ```
 
 Give the `import_wizard` Role to the `portfolio` Users who should have it. The wizard acts as

@@ -107,7 +107,7 @@ def site(monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     only_sample_extension(monkeypatch)
     with TemporaryDirectory() as tmp:
         yield Path(tmp)
-    sys.modules.pop("sample_extension", None)
+    sys.modules.pop(SAMPLE_PACKAGE, None)
 
 
 @pytest.fixture

@@ -36,5 +36,5 @@ EXTENSION = Extension(
             grants=GRANTS,
         )
     },
-    roles={NAME: [f"view ui:{NAME}", f"call {NAME}", "call cointoss", "write cointoss"]},
+    roles={NAME: [f"view ui:{NAME}", *GRANTS]},
 )

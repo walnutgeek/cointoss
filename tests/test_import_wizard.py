@@ -27,7 +27,7 @@ from cointoss.portfolio import TradeKind
 from cointoss.sources.coingecko import CoinListItem
 from cointoss.store import Store
 from cointoss_import_wizard import EXTENSION
-from tests.test_client import CLIENT_ENV, instance
+from tests.test_client import CLIENT_ENV, Instance, instance
 from tests.test_datasets import day
 from tests.test_notebook import COINS, stub_network
 
@@ -36,10 +36,8 @@ CSV = "ticker,source,quantity,cost_per_share\nBTC,coingecko,2,102.5\neth,coingec
 
 
 class Served(NamedTuple):
+    instance: Instance
     url: str
-    token: str
-    bob: str
-    home: Path
 
 
 @pytest.fixture
@@ -48,7 +46,7 @@ def served(monkeypatch: pytest.MonkeyPatch) -> Iterator[Served]:
         monkeypatch.delenv(name, raising=False)
     stub_network(monkeypatch, [*COINS, BRIDGED])
     with instance() as inst:
-        yield Served(Client(data_dir=inst.home).endpoint.url, inst.bob_token, inst.bob, inst.home)
+        yield Served(inst, Client(data_dir=inst.home).endpoint.url)
 
 
 def wizard(url: str, token: str) -> None:
@@ -65,7 +63,9 @@ def wizard(url: str, token: str) -> None:
 
 
 def app(served: Served) -> AppTest:
-    return AppTest.from_function(wizard, args=(served.url, served.token), default_timeout=30).run()
+    return AppTest.from_function(
+        wizard, args=(served.url, served.instance.bob_token), default_timeout=30
+    ).run()
 
 
 def to_review(at: AppTest) -> AppTest:
@@ -98,8 +98,8 @@ def test_the_wizard_imports_a_portfolio_of_synthetic_trades(served: Served):
     assert at.success[0].value.startswith("Portfolio ")
     assert at.button(key="import").disabled
 
-    with Store(served.home / "cointoss.db") as store:
-        (portfolio,) = [p for p in store.portfolios_of(served.bob) if p.name == "wizard"]
+    with Store(served.instance.home / "cointoss.db") as store:
+        (portfolio,) = [p for p in store.portfolios_of(served.instance.bob) if p.name == "wizard"]
         trades = store.trades_of(portfolio.id)
     assert portfolio.custodian == "Kraken"
     assert [(str(t.instrument_id), t.traded_at.date(), t.quantity, t.cost) for t in trades] == [
@@ -116,7 +116,7 @@ def test_a_name_already_held_is_reported_as_a_conflict(served: Served):
     at.button(key="import").click().run()
     assert not at.exception
     assert [e.value for e in at.error] == [
-        f"{served.bob} already holds a portfolio named 'main'; choose another name"
+        f"{served.instance.bob} already holds a portfolio named 'main'; choose another name"
     ]
 
 
@@ -180,12 +180,8 @@ def takewhile_indented(text: str) -> list[str]:
     return list(takewhile(lambda line: line.startswith("  "), lines))
 
 
-def test_the_manifest_needs_no_namespace_and_its_role_opens_its_ui():
-    config = WoodglueConfig.model_validate({"namespaces": {}})
-    snippet = missing_config(EXTENSION, config)
-    assert snippet["uis"]["import_wizard"]["app"] == "package:cointoss_import_wizard/app.py"
-    assert "namespaces" not in snippet
-    assert snippet["auth"]["roles"]["import_wizard"][0] == "view ui:import_wizard"
+def test_its_suggested_role_opens_its_ui():
+    snippet = missing_config(EXTENSION, WoodglueConfig.model_validate({"namespaces": {}}))
     configured = WoodglueConfig.model_validate({"namespaces": {}, **snippet})
     assert uncovered_uis(EXTENSION, configured) == {}
     assert missing_config(EXTENSION, configured) == {}

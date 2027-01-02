@@ -138,7 +138,13 @@ from cointoss.instrument import (
     InstrumentId,
     Source,
 )
-from cointoss.portable import PortableInstrument, PortablePortfolio, to_portable
+from cointoss.portable import (
+    ImportOutcome,
+    PortableInstrument,
+    PortablePortfolio,
+    Remapping,
+    to_portable,
+)
 from cointoss.portfolio import (
     PORTFOLIO_HELD,
     Portfolio,
@@ -188,12 +194,10 @@ __all__ = [
     "ChangeView",
     "CointossApp",
     "Conflict",
-    "ImportOutcome",
     "MemberView",
     "MembersView",
     "NotFound",
     "NotInitialized",
-    "Remapping",
     "SweepInProgress",
     "SweepOutcome",
     "Unauthorized",
@@ -457,29 +461,6 @@ class SweepOutcome(BaseModel):
     already_swept: bool
     reconciled: list[UniverseReconciled]
     report: ingest.SweepReport | None
-
-
-class Remapping(BaseModel):
-    """An Instrument Id a Portable Portfolio named, and the Id this instance resolved it to."""
-
-    model_config: ClassVar[ConfigDict] = ConfigDict(frozen=True)
-
-    file_id: InstrumentId
-    target_id: InstrumentId
-
-
-class ImportOutcome(BaseModel):
-    """What `import_portfolio` created: the Portfolio, its Trades, and each Id it remapped.
-
-    `remapped` holds every distinct pair whose Ids differ, in the order the file first names
-    them; an Instrument adopted under the file's own Id is not listed.
-    """
-
-    model_config: ClassVar[ConfigDict] = ConfigDict(frozen=True)
-
-    portfolio: Portfolio
-    trades: list[Trade]
-    remapped: list[Remapping]
 
 
 class CointossApp(NamespaceFragment):

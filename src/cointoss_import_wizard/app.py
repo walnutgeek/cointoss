@@ -35,11 +35,10 @@ from tornado.httpclient import HTTPClientError
 from woodglue.rpc_errors import Conflict, WoodglueRpcError
 from woodglue.ui_support import TOKEN_HEADER, ViewingUser, current_user
 
-from cointoss.app import ImportOutcome
 from cointoss.client import Client
 from cointoss.history import HistoryOutcome
 from cointoss.instrument import Source
-from cointoss.portable import PortableHeader, PortablePortfolio
+from cointoss.portable import ImportOutcome, PortableHeader, PortablePortfolio
 from cointoss.portfolio import PortfolioKind
 from cointoss.search import InstrumentCandidate
 from cointoss_import_wizard import NAME
@@ -63,6 +62,7 @@ STEPS = ("Positions", "Resolve", "Load history", "Review and import")
 POSITIONS, RESOLVE, HISTORY, REVIEW = range(len(STEPS))
 
 SEARCH_LIMIT = 10
+"""Candidates per source: enough to pick from once filtered to the ticker, as the notebook asks."""
 DEFAULT_NAME = "imported"
 CSV_PLACEHOLDER = (
     "ticker,source,quantity,cost_per_share\nNVDA,yahoo,40,24.85\nBTC,coingecko,0.25,61250"
@@ -82,8 +82,9 @@ PICKED = "picked"
 HISTORIES = "histories"
 IMPORTED = "imported"
 DOWNSTREAM = {
-    POSITIONS: (CANDIDATES, PICKED, HISTORIES, IMPORTED),
-    RESOLVE: (PICKED, HISTORIES, IMPORTED),
+    # A new run id, so a ticker picked anew is not sent under its earlier Operation's id.
+    POSITIONS: (CANDIDATES, PICKED, RUN, HISTORIES, IMPORTED),
+    RESOLVE: (PICKED, RUN, HISTORIES, IMPORTED),
     HISTORY: (HISTORIES, IMPORTED),
     REVIEW: (IMPORTED,),
 }
@@ -167,15 +168,15 @@ def _search(
 ) -> dict[TickerKey, list[InstrumentCandidate]]:
     found: dict[TickerKey, list[InstrumentCandidate]] = {}
     with st.spinner("Searching..."), client() as c:
-        for ticker, source in keys:
+        for key in keys:
             listed: list[InstrumentCandidate] = c.call(
                 "search",
-                query=ticker,
-                source=source.value,
+                query=key.ticker,
+                source=key.source.value,
                 limit=SEARCH_LIMIT,
                 return_type=list[InstrumentCandidate],
             )
-            found[(ticker, source)] = matching(listed, ticker)
+            found[key] = matching(listed, key.ticker)
     return found
 
 
@@ -237,7 +238,7 @@ def _load_histories(
             key: c.submit(
                 "ensure_history",
                 # Fixed per wizard session: a rerun meets the Operation it already started.
-                operation_id=f"{NAME}-{run}-{key[1]}-{key[0]}",
+                operation_id=f"{NAME}-{run}-{key.source}-{key.ticker}",
                 instrument=str(candidate.instrument_id or candidate.symbol),
                 source=candidate.source.value,
                 coingecko_id=candidate.coingecko_id,
@@ -394,7 +395,7 @@ def render(user: ViewingUser | None, client: ClientFactory | None) -> None:
     st.set_page_config(page_title="Import portfolio")
     st.title("Import portfolio")
     if user is None or client is None:
-        st.warning(f"Open the wizard through woodglue, at /ui/{NAME}/.")
+        st.warning(f"Open the wizard through woodglue, at /ui/{NAME}/, signed in.")
         st.stop()
         return
     step: int = st.session_state.setdefault(STEP, POSITIONS)
@@ -417,8 +418,8 @@ def main() -> None:
     def client() -> Client:
         return Client(url, token)
 
-    # Without woodglue's URL the client would fall back to the local instance's admin token.
-    render(current_user(headers), client if url else None)
+    # Without both, the client would fall back to `$COINTOSS_TOKEN` or the local admin token.
+    render(current_user(headers), client if url and token else None)
 
 
 if __name__ == "__main__":

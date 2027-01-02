@@ -21,10 +21,10 @@ import pytest
 from woodglue.auth_store import ADMIN_USER_ID
 from woodglue.rpc_errors import NotFound, WoodglueRpcError
 
-from cointoss.app import PORTFOLIO_ROLE, ImportOutcome
+from cointoss.app import PORTFOLIO_ROLE
 from cointoss.client import Client, call, datasets, frame
 from cointoss.config import HOME_ENV
-from cointoss.portable import PortablePortfolio
+from cointoss.portable import ImportOutcome, PortablePortfolio
 from cointoss.portfolio import Portfolio, PortfolioKind
 from cointoss.store import Store
 from tests.test_cli_portfolio import serving

@@ -130,7 +130,6 @@ from cointoss.app import (
     STOCK_SWEEP_TRIGGER,
     SWEEP_TRIGGER,
     CointossApp,
-    ImportOutcome,
     NotInitialized,
     SweepInProgress,
     fragment_entry,
@@ -153,7 +152,7 @@ from cointoss.extension import ExtensionError, discover, missing_config, uncover
 from cointoss.instrument import InstrumentId, Source
 from cointoss.notebook import NOTEBOOK_UI, jupyterlab_installed
 from cointoss.notebook import ui_entry as notebook_ui_entry
-from cointoss.portable import PortablePortfolio
+from cointoss.portable import ImportOutcome, PortablePortfolio
 from cointoss.portfolio import PORTFOLIO_HELD, Portfolio, PortfolioKind, Trade, TradeKind
 from cointoss.prices import as_utc
 from cointoss.sources.coingecko import MARKET_CHART_MAX_DAYS

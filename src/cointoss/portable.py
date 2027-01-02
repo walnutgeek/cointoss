@@ -12,6 +12,8 @@ anchor FIGI when it has them. The symbol is not identity; an importer resolves b
 
 `cointoss.app`'s `export_portfolio` builds one from the store; the models here are the format,
 shared with import, and a field that is absent here is absent from the JSON rather than `null`.
+`ImportOutcome` is what `import_portfolio` answers, here so a client, an Extension included,
+can type it without importing `cointoss.app`.
 """
 
 from __future__ import annotations
@@ -49,10 +51,12 @@ from cointoss.prices import as_utc
 
 __all__ = [
     "PORTABLE_VERSION",
+    "ImportOutcome",
     "PortableHeader",
     "PortableInstrument",
     "PortablePortfolio",
     "PortableTrade",
+    "Remapping",
     "portable_instrument",
     "to_portable",
 ]
@@ -318,3 +322,26 @@ def test_an_envelope_of_another_version_or_with_an_unknown_field_is_refused() ->
             raise AssertionError(f"{envelope} should be refused")
         except ValueError:
             pass
+
+
+class Remapping(BaseModel):
+    """An Instrument Id a Portable Portfolio named, and the Id this instance resolved it to."""
+
+    model_config: ClassVar[ConfigDict] = ConfigDict(frozen=True)
+
+    file_id: InstrumentId
+    target_id: InstrumentId
+
+
+class ImportOutcome(BaseModel):
+    """What `import_portfolio` created: the Portfolio, its Trades, and each Id it remapped.
+
+    `remapped` holds every distinct pair whose Ids differ, in the order the file first names
+    them; an Instrument adopted under the file's own Id is not listed.
+    """
+
+    model_config: ClassVar[ConfigDict] = ConfigDict(frozen=True)
+
+    portfolio: Portfolio
+    trades: list[Trade]
+    remapped: list[Remapping]

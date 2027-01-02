@@ -1,7 +1,8 @@
 """What the import wizard decides, kept out of its Streamlit script (`cointoss_import_wizard.app`).
 
 Positions arrive as rows with the columns of the reconstruct notebook's holdings CSV,
-`ticker, source, quantity, cost_per_share`, one row per lot. Each distinct ticker at its
+`ticker, source, quantity, cost_per_share`, several rows for several purchases of one ticker.
+Each distinct ticker at its
 source is resolved among `search`'s Instrument Candidates as the notebook resolves it, and
 each row becomes one `synthetic` Trade of a Portable Portfolio at noon UTC on its date.
 The functions here are plain, so they are tested without Streamlit or a server.
@@ -14,7 +15,7 @@ import datetime as dt
 import io
 import math
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Any, ClassVar
+from typing import Any, ClassVar, NamedTuple
 
 from pydantic import BaseModel, ConfigDict, ValidationError, field_validator
 
@@ -45,12 +46,19 @@ TRADE_TIME = dt.time(12, tzinfo=dt.UTC)
 """The time of day each Trade is dated at, as the reconstruct notebook dates them."""
 
 
+class TickerKey(NamedTuple):
+    """A ticker, normalized, at its source: what one `search` resolves for every row naming it."""
+
+    ticker: str
+    source: Source
+
+
 class PositionError(ValueError):
     """Rows that make no `PositionRow`, each named by its 1-based row number."""
 
 
 class PositionRow(BaseModel):
-    """One lot the wizard takes: a positive quantity of `ticker` at `source`, and what a share
+    """One row the wizard takes: a positive quantity of `ticker` at `source`, and what a share
     cost, if known. A row of input, not a Portfolio Position.
     """
 
@@ -84,16 +92,12 @@ class PositionRow(BaseModel):
 
     @property
     def key(self) -> TickerKey:
-        return (normalize_symbol(self.ticker), self.source)
+        return TickerKey(normalize_symbol(self.ticker), self.source)
 
     @property
     def cost(self) -> float | None:
-        """The lot's total USD cost, when its cost per share is known."""
+        """The row's total USD cost, when its cost per share is known."""
         return None if self.cost_per_share is None else self.quantity * self.cost_per_share
-
-
-TickerKey = tuple[str, Source]
-"""A ticker, normalized, at its source: what one `search` resolves for every lot of it."""
 
 
 def read_csv(text: str) -> list[dict[str, str]]:
@@ -186,7 +190,7 @@ def ticker_keys(positions: Sequence[PositionRow]) -> list[TickerKey]:
 
     >>> p = PositionRow(ticker="btc", source=Source.COINGECKO, quantity=1)
     >>> ticker_keys([p, p.model_copy(update={"ticker": "BTC"})])
-    [('BTC', <Source.COINGECKO: 'coingecko'>)]
+    [TickerKey(ticker='BTC', source=<Source.COINGECKO: 'coingecko'>)]
     """
     return list(dict.fromkeys(p.key for p in positions))
 
@@ -241,11 +245,11 @@ def trade_for(
     instrument_id: InstrumentId,
     on: dt.date,
 ) -> PortableTrade:
-    """The `synthetic` Trade one lot becomes, at noon UTC on `on`, costing the lot's total.
+    """The `synthetic` Trade one row becomes, at noon UTC on `on`, costing the row's total.
 
-    >>> lot = PositionRow(ticker="BTC", source="coingecko", quantity=2, cost_per_share=102.5)
+    >>> row = PositionRow(ticker="BTC", source="coingecko", quantity=2, cost_per_share=102.5)
     >>> btc = InstrumentCandidate(source="coingecko", symbol="btc", kind="crypto", coingecko_id="bitcoin")
-    >>> t = trade_for(lot, btc, InstrumentId("crypto.native.btc"), dt.date(2024, 3, 2))
+    >>> t = trade_for(row, btc, InstrumentId("crypto.native.btc"), dt.date(2024, 3, 2))
     >>> t.traded_at.isoformat(), t.kind.value, t.cost, t.instrument.coingecko_id
     ('2024-03-02T12:00:00+00:00', 'synthetic', 205.0, 'bitcoin')
     >>> t.note
