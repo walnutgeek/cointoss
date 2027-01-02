@@ -32,6 +32,7 @@ __all__ = [
     "TRADE_TIME",
     "PositionRow",
     "PositionError",
+    "RowDate",
     "TickerKey",
     "candidate_label",
     "matching",
@@ -54,6 +55,13 @@ class TickerKey(NamedTuple):
 
     ticker: str
     source: Source
+
+
+class RowDate(NamedTuple):
+    """The date a row's Trade gets, and the Plausible Date Range it was picked from, if any."""
+
+    on: dt.date
+    picked_from: PlausibleRange | None = None
 
 
 class PositionError(ValueError):

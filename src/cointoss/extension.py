@@ -24,8 +24,8 @@ Token through `cointoss.client`, an async node through woodglue's in-process cli
 (`current_mount.get().client()`, with `cointoss.client.frame_data` for a Dataset). It never
 imports `cointoss.store` or opens `cointoss.db`; what it may import is this module,
 `cointoss.client`, and models such as `cointoss.portable`, `cointoss.instrument.InstrumentId`,
-`cointoss.search_model` and `cointoss.history_model`, none of which loads the store. Its own state, if any, is its own
-SQLite file at `current_mount.get().state_path(...)`.
+`cointoss.search_model` and `cointoss.history_model`, none of which loads the store. Its own
+state, if any, is its own SQLite file at `current_mount.get().state_path(...)`.
 
 Wiring is opt-in. `discover` loads every installed manifest; `cointoss init` prints, for each,
 the `woodglue.yaml` entries it lacks (`missing_config`) and warns of a UI no Role may open with

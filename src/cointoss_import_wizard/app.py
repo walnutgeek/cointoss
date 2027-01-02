@@ -19,9 +19,9 @@ Five steps, each kept in Streamlit's session state so a rerun does not repeat a 
 
 It reaches cointoss and its own namespace only through `cointoss.client`, with the Delegated
 Token woodglue forwards for the viewer and `WOODGLUE_URL`, so it can do exactly what the
-viewer could. What it decides
-is in `cointoss_import_wizard.wizard`. `render` takes the viewer and a client factory, so a
-test can drive it against any instance.
+viewer could. What it decides is in `cointoss_import_wizard.wizard` and
+`cointoss_import_wizard.dates`. `render` takes the viewer and a client factory, so a test can
+drive it against any instance.
 """
 
 from __future__ import annotations
@@ -52,6 +52,7 @@ from cointoss_import_wizard.wizard import (
     COLUMNS,
     PositionError,
     PositionRow,
+    RowDate,
     TickerKey,
     candidate_label,
     matching,
@@ -367,7 +368,7 @@ def _dates_step(client: ClientFactory) -> None:
         value=dt.datetime.now(dt.UTC).date(),
         key="default_date",
     )
-    chosen: list[tuple[dt.date, PlausibleRange | None]] = []
+    chosen: list[RowDate] = []
     for n, position in enumerate(positions):
         cost = "" if position.cost_per_share is None else f" at {position.cost_per_share:g}"
         st.markdown(f"**row {n + 1}**: {position.quantity:g} {position.ticker}{cost}")
@@ -392,11 +393,11 @@ def _dates_step(client: ClientFactory) -> None:
             key=f"date.{n}",
         )
         if override is not None:
-            chosen.append((override, None))
+            chosen.append(RowDate(override))
         elif matched is not None:
-            chosen.append((matched.closest_date, matched))
+            chosen.append(RowDate(matched.closest_date, matched))
         else:
-            chosen.append((default, None))
+            chosen.append(RowDate(default))
 
     back, forward = st.columns(2)
     if back.button("Back", key="back"):
@@ -410,15 +411,15 @@ def _review_step(client: ClientFactory) -> None:
     positions: list[PositionRow] = st.session_state[LOADED_POSITIONS]
     picked: dict[TickerKey, InstrumentCandidate] = st.session_state[PICKED]
     outcomes: dict[TickerKey, HistoryOutcome] = st.session_state[HISTORIES]
-    chosen: list[tuple[dt.date, PlausibleRange | None]] = st.session_state[CHOSEN]
+    chosen: list[RowDate] = st.session_state[CHOSEN]
 
     name = st.text_input("Portfolio name", value=DEFAULT_NAME, key="name")
     kind = st.selectbox("Kind", [k.value for k in PortfolioKind], key="kind")
     custodian = st.text_input("Custodian (optional)", key="custodian")
 
     trades = [
-        trade_for(p, picked[p.key], outcomes[p.key].instrument_id, on, matched)
-        for p, (on, matched) in zip(positions, chosen, strict=True)
+        trade_for(p, picked[p.key], outcomes[p.key].instrument_id, row.on, row.picked_from)
+        for p, row in zip(positions, chosen, strict=True)
     ]
     header = PortableHeader(
         name=name.strip(), kind=PortfolioKind(kind), custodian=custodian.strip() or None

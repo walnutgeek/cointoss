@@ -93,8 +93,8 @@ async def load(
 ) -> pd.DataFrame:
     """Read a Dataset over JSON-RPC into a pandas DataFrame with its column types applied.
 
-    Async, because `BaseWoodglueClient.call` is, over HTTP or in-process; a sync caller such as Streamlit wraps it in
-    `asyncio.run`. Calls `datasets` for the column types, then
+    Async, because `BaseWoodglueClient.call` is, over HTTP or in-process; a sync caller such
+    as Streamlit wraps it in `asyncio.run`. Calls `datasets` for the column types, then
     `frame`. A `date` column becomes naive `datetime64` at midnight and a `datetime` column
     UTC-aware `datetime64`, so both chart and resample directly; a nullable `int` or `bool`
     column uses pandas' nullable dtype. `namespace` is the method prefix the fragment is

@@ -31,6 +31,8 @@ __all__ = [
     "Basis",
     "PlausibleRange",
     "Session",
+    "Split",
+    "UnadjustedTry",
     "basis_label",
     "matching_ranges",
     "nearest",
@@ -85,6 +87,20 @@ class Session(NamedTuple):
     close: float
 
 
+class Split(NamedTuple):
+    """A split: its date and ratio, new shares per old."""
+
+    date: dt.date
+    ratio: float
+
+
+class UnadjustedTry(NamedTuple):
+    """A price paid before `before` is `factor` times the stored, split-adjusted one."""
+
+    factor: float
+    before: dt.date
+
+
 def _column(frame: FrameData, name: str) -> int:
     return frame.columns.index(name)
 
@@ -116,15 +132,15 @@ def sessions_of(bars: FrameData) -> list[Session]:
     return sorted(found, key=lambda s: s.date)
 
 
-def splits_of(actions: FrameData) -> list[tuple[dt.date, float]]:
-    """Each split of a `corporate_actions` frame: its date and ratio, new shares per old.
+def splits_of(actions: FrameData) -> list[Split]:
+    """Each split of a `corporate_actions` frame.
 
     >>> splits_of(FrameData(columns=["date", "kind", "value"], data=[
     ...     ["2024-06-10", "split", 10.0], ["2024-03-01", "dividend", 0.01]]))
-    [(datetime.date(2024, 6, 10), 10.0)]
+    [Split(date=datetime.date(2024, 6, 10), ratio=10.0)]
     """
     at, kind, value = (_column(actions, c) for c in ("date", "kind", "value"))
-    return [(_day(row[at]), float(row[value])) for row in actions.data if row[kind] == "split"]
+    return [Split(_day(row[at]), float(row[value])) for row in actions.data if row[kind] == "split"]
 
 
 def _closest(sessions: Sequence[Session], price: float) -> Session:
@@ -190,7 +206,9 @@ def nearest(sessions: Sequence[Session], price: float, n: int = NEAREST) -> list
     >>> [(r.closest_date.day, r.basis.value) for r in found]
     [(2, 'nearest close'), (3, 'nearest close')]
     """
-    by_distance = sorted(sorted(sessions, key=lambda s: s.date), key=lambda s: abs(s.close - price))
+    # Sorted by date first: the sort by distance is stable, so a tie goes to the earlier date.
+    by_date = sorted(sessions, key=lambda s: s.date)
+    by_distance = sorted(by_date, key=lambda s: abs(s.close - price))
     return [
         PlausibleRange(
             first=s.date,
@@ -204,24 +222,23 @@ def nearest(sessions: Sequence[Session], price: float, n: int = NEAREST) -> list
     ]
 
 
-def unadjusted(splits: Iterable[tuple[dt.date, float]]) -> list[tuple[float, dt.date]]:
-    """(factor, before), latest split first: a price paid before `before` is `factor` times the
-    stored, split-adjusted one.
+def unadjusted(splits: Iterable[Split]) -> list[UnadjustedTry]:
+    """One try per split, latest first, each `factor` the product of the splits since.
 
-    >>> unadjusted([(dt.date(2021, 7, 20), 4.0), (dt.date(2024, 6, 10), 10.0)])
-    [(10.0, datetime.date(2024, 6, 10)), (40.0, datetime.date(2021, 7, 20))]
+    >>> unadjusted([Split(dt.date(2021, 7, 20), 4.0), Split(dt.date(2024, 6, 10), 10.0)])
+    [UnadjustedTry(factor=10.0, before=datetime.date(2024, 6, 10)), UnadjustedTry(factor=40.0, before=datetime.date(2021, 7, 20))]
     """
-    tries: list[tuple[float, dt.date]] = []
+    tries: list[UnadjustedTry] = []
     factor = 1.0
-    for on, ratio in sorted(splits, key=lambda s: s[0], reverse=True):
-        factor *= ratio
-        tries.append((factor, on))
+    for split in sorted(splits, key=lambda s: s.date, reverse=True):
+        factor *= split.ratio
+        tries.append(UnadjustedTry(factor, split.date))
     return tries
 
 
 def plausible_ranges(
     sessions: Sequence[Session],
-    splits: Iterable[tuple[dt.date, float]],
+    splits: Iterable[Split],
     price: float,
     tolerance: float = DEFAULT_TOLERANCE,
 ) -> list[PlausibleRange]:
@@ -231,7 +248,7 @@ def plausible_ranges(
     nearest closes. Empty only without sessions.
 
     >>> bars = [Session(dt.date(2024, 6, d), None, None, c) for d, c in ((7, 120.0), (10, 121.0), (11, 125.0))]
-    >>> [(r.first.day, r.basis.value, r.factor) for r in plausible_ranges(bars, [(dt.date(2024, 6, 10), 10.0)], 1200)]
+    >>> [(r.first.day, r.basis.value, r.factor) for r in plausible_ranges(bars, [Split(dt.date(2024, 6, 10), 10.0)], 1200)]
     [(7, 'if unadjusted', 10.0)]
     >>> [r.closest_date.day for r in plausible_ranges(bars, [], 124)]
     [11]
