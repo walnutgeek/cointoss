@@ -152,6 +152,16 @@ _Avoid_: correction, revision, fixup
 A named, typed, long-form table read through `frame`, one row per fact, with every column's type and role declared. A read projection over stored data, never written through; not a Series and not a Snapshot. An owned Dataset, such as `positions`, holds only the reading User's own Portfolios.
 _Avoid_: report, view, query, table
 
+### Extending
+
+**Extension**:
+A separate Python package, found through the `cointoss.extensions` entry point, that adds its own woodglue namespace, UIs, or both to an instance once its entries are added to `woodglue.yaml`. Reaches cointoss only through the API, as the Caller; never the store.
+_Avoid_: plugin, add-on, app, module
+
+**Extension Manifest**:
+The `cointoss.extension.Extension` an Extension's entry point names: its name (also its namespace's name and its UIs' prefix), a summary, its fragment if it has one, its UIs, and the Roles it suggests. What `cointoss init` prints wiring from.
+_Avoid_: plugin descriptor, spec, config
+
 ### Risk
 
 **Risk Model**:

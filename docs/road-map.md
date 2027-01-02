@@ -4,11 +4,11 @@ Where cointoss is, where it is going, and what has to be decided before it gets 
 as directions change. Decisions that survive belong in `docs/adr/`; vocabulary belongs in
 `CONTEXT.md`. This file holds the parts that are still moving.
 
-Last updated: 2026-12-27, at `0e6db6f`.
+Last updated: 2026-12-27, at `9ca1485`.
 
 ## Where we are
 
-Eleven ADRs. 761 tests, lint clean. Released as v0.0.1 and v0.0.2 on PyPI. The persistence layer
+Twelve ADRs. 778 tests, lint clean. Released as v0.0.1 and v0.0.2 on PyPI. The persistence layer
 (issue #5, ADR-0007, 0008 and 0009) is built: identity, Universe Definitions, membership intervals,
 Evaluation Runs, matrix entries and price history all persist, and every read folds supersession.
 
@@ -48,7 +48,8 @@ whose bearer token `cointoss token` prints; no Identity Provider is configured y
 | `cointoss.search` | Instrument Candidates for a query (#48): stored Instruments by Ticker History symbol or name, folded to the Survivor, then Yahoo `lookup`, then CoinGecko's coin list (kept in process for six hours), each marked with its Instrument, `has_bars` and `first_bar` when stored. A read: pins nothing, no FIGI call. `limit` caps each source. |
 | `cointoss.config` | Universe Declarations in config, reconciled into stored Universe Definitions (#20). `Settings`: the data directory (`--data-dir`, `COINTOSS_HOME`, `~/.local/share/cointoss`), its `cointoss.db` and optional `cointoss.yaml` with `top_n` and `bar_window_hours` (#21). |
 | `cointoss.app` | The `CointossApp` namespace fragment (#21): a `sweep` node on a daily cron trigger, idempotent within a UTC day and serialised by a lock file, a `backfill` node on its own daily trigger an hour later, taking the lock for each write, a `stock_sweep` node on a weekday trigger after the US close (#39), and read nodes `members`, `changes`, `bars`, `universes_of`, `runs`, `universes` and `search` (#48, `cointoss.search`) served over woodglue JSON-RPC. Portfolio writes `create_portfolio`, `add_trade`, `void_trade` behind the `portfolio` Role's `call cointoss.portfolio` Grant, owner-only, a traded Instrument held in `portfolio-held` (#33), and `list_portfolios`, `export_portfolio` (#46) and `import_portfolio` (#47) behind the same Grant. Import resolves each Trade's Instrument by the file's Id, else its symbol on the trade date, else pins or mints it as `add_trade` does, reports each Id it remapped, and creates nothing if any Trade names no Instrument. `ensure_history` (#49), behind `write` too, pins an Instrument as `add_trade` does and fills its missing bars now, through `cointoss.history`, without holding it in `portfolio-held`. |
-| `cointoss.cli` | The `cointoss` command (#22): `init` writes `cointoss.yaml`, `woodglue.yaml` and the store, idempotently, and with `--systemd` the `systemd --user` unit; `sweep` runs today's sweep through the fragment's node, with no date to choose; `backfill [--days N]` runs the backfill node; `sweep-stocks [--force]` runs the stock sweep, and `init` reports a missing stock trigger (#39); `status` and `token`. `init --unit`, `--port` and `--schedule` let instances run side by side (#23). `portfolio create`, `trade add` and `trade void` call the portfolio writes over JSON-RPC with a bearer token, against the local instance or any `--url` (#33); `portfolio list` prints the Portfolios the token's User owns; `portfolio export [--out PATH]` writes a Portable Portfolio as JSON (#46), and `portfolio import PATH [--name N]` reads one, from stdin for `-`, into a new Portfolio, listing each Id remapping (#47). |
+| `cointoss.extension` | Extensions (#54, ADR-0012): the `Extension` manifest (name, summary, optional fragment, UIs, suggested Roles), `discover()` through the `cointoss.extensions` entry point group, skipping a broken one, and what `init` prints: the `woodglue.yaml` entries an Extension lacks (`missing_config`) and its UIs no Role but `admin` may open with their Grants (`uncovered_uis`). Never writes a config; cointoss never imports an Extension. |
+| `cointoss.cli` | The `cointoss` command (#22): `init` writes `cointoss.yaml`, `woodglue.yaml` and the store, idempotently, and with `--systemd` the `systemd --user` unit; `sweep` runs today's sweep through the fragment's node, with no date to choose; `backfill [--days N]` runs the backfill node; `sweep-stocks [--force]` runs the stock sweep, and `init` reports a missing stock trigger (#39); `status` and `token`. `init --unit`, `--port` and `--schedule` let instances run side by side (#23). `portfolio create`, `trade add` and `trade void` call the portfolio writes over JSON-RPC with a bearer token, against the local instance or any `--url` (#33); `portfolio list` prints the Portfolios the token's User owns; `portfolio export [--out PATH]` writes a Portable Portfolio as JSON (#46), and `portfolio import PATH [--name N]` reads one, from stdin for `-`, into a new Portfolio, listing each Id remapping (#47). `init` lists installed Extensions and prints the entries each lacks (#54). |
 
 ### Not built
 
@@ -227,7 +228,7 @@ early, because accumulated history is the one thing that cannot be produced late
       (walnutgeek/woodglue#47) cover it with no cointoss-side store: `Client` is now a
       `SyncWoodglueClient`, so `submit` and `wait` are woodglue's, `call` and `submit` qualify a
       bare node name, and the reconstruct example submits every `ensure_history` and waits.
-10. **Extensions.** Decided 2026-12-27, in grilling; ADR-0012 to come with #54. An Extension is a
+10. **Extensions.** Decided 2026-12-27, in grilling (ADR-0012). An Extension is a
    separate Python package, found through the `cointoss.extensions` entry point, whose manifest
    (`cointoss.extension.Extension`) names its own woodglue namespace, if any, its UIs (any
    `UiEntry`) and suggested Roles. It reaches cointoss only through the API as the Caller: a UI
@@ -235,8 +236,9 @@ early, because accumulated history is the one thing that cannot be produced late
    under `current_caller` (walnutgeek/woodglue#48), so a node-to-node call carries exactly the
    Caller's Grants. It never imports `cointoss.store`; its own state, if any, is its own SQLite
    file. `cointoss init` prints an installed Extension's snippets and never writes them. In order:
-   1. **The standard (#54).** ADR-0012, `cointoss.extension` (manifest, discovery, `init`
-      snippets and Role warnings), and a test that cointoss never imports an Extension.
+   1. **The standard (#54).** Done. ADR-0012, `cointoss.extension` (manifest, discovery, `init`
+      snippets and Role warnings), and a test that cointoss never imports an Extension. An
+      Extension whose entry point does not load is reported by `init` and skipped.
    2. **Import portfolio wizard (#55).** The sample, `cointoss_import_wizard`, a top-level
       package in the cointoss wheel: a Streamlit wizard for `portfolio` users that takes
       positions (`ticker, source, quantity, cost_per_share`), resolves them with `search`, loads
@@ -286,13 +288,16 @@ The stock universe was grilled on 2026-11-28 and closed:
 - **Stock bars, splits and dividends** - ADR-0009 amendment. Full history once, a trailing
   window daily, overwrite on a Corporate Action; never-overwrite stays CoinGecko's.
 
-Extensions were grilled on 2026-12-27 and closed (ADR-0012 with #54):
+Extensions were grilled on 2026-12-27 and closed:
 
-- **What an Extension is and how it reaches cointoss** - a package by entry point, its own
-  namespace, API only as the Caller, opt-in wiring printed by `init`.
+- **What an Extension is and how it reaches cointoss** - ADR-0012. A package by entry point,
+  its own namespace, API only as the Caller, opt-in wiring printed by `init`.
 
 ## Still open
 
+- **A Grant ceiling per Extension namespace.** ADR-0012: an Extension's node calling cointoss
+  carries exactly its Caller's Grants, so an Extension can do whatever its user can. A ceiling
+  limiting what one namespace's nodes may call, whoever the Caller, is a possible follow-up.
 - **Where Streamlit is installed.** int runs the released package as a `uv tool`; Streamlit and
   pandas probably belong in an optional extra (`cointoss[ui]`) so the API-only install stays small.
 - **Triage of pending Users (#29).** int is tailnet-only, so only invited guests can reach it, and

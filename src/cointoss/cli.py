@@ -37,6 +37,11 @@ JupyterLab (`cointoss.notebook`, the `notebook` extra) is never added: when it i
 and `woodglue.yaml` has no `uis.notebook`, `init` prints the entry to add by hand; when it is
 configured, `init` warns of a Role other than `admin` that may view it, or auth turned off.
 
+Extensions (`cointoss.extension`, ADR-0012) are never added either: `init` lists each installed
+one, prints the `namespaces`, `uis` and suggested `auth.roles` entries a kept or new
+`woodglue.yaml` lacks for it, and warns of an Extension UI that no Role but `admin` may open
+with the Grants it needs. An Extension whose entry point does not load is reported and skipped.
+
 A second instance on the same host, such as a dev checkout beside an installed one, takes its
 own `--data-dir`, `--unit` and `--port`. Each unit names its own virtualenv's `bin`, which is why
 it is a plain unit per instance rather than a `cointoss@.service` template.
@@ -144,6 +149,7 @@ from cointoss.config import (
     ensure_universes,
     resolve_data_dir,
 )
+from cointoss.extension import ExtensionError, discover, missing_config, uncovered_uis
 from cointoss.instrument import InstrumentId, Source
 from cointoss.notebook import NOTEBOOK_UI, jupyterlab_installed
 from cointoss.notebook import ui_entry as notebook_ui_entry
@@ -456,6 +462,7 @@ def cmd_init(
     _report_explorer(data_dir, config, installed=explorer)
     _report_notebook(config, installed=jupyterlab_installed())
     _report_portfolio_role(config)
+    _report_extensions(config)
 
     with Store(settings.db_path) as store:
         for reconciled in ensure_universes(store, settings.universes, utc_today()):
@@ -604,6 +611,28 @@ def _report_notebook(config: WoodglueConfig, *, installed: bool) -> None:
             file=sys.stderr,
         )
     print(f"notebook: /ui/{NOTEBOOK_UI}/")
+
+
+def _report_extensions(config: WoodglueConfig) -> None:
+    """List the installed Extensions, with what to add for each and the Roles it lacks."""
+
+    def broken(exc: ExtensionError) -> None:
+        print(f"warning: {exc}; skipped", file=sys.stderr)
+
+    for extension in discover(on_error=broken):
+        label = f"extension {extension.name} ({extension.summary.rstrip('.')})"
+        snippet = missing_config(extension, config)
+        if snippet:
+            print(f"{label}: not configured; to enable it, add to {WOODGLUE_CONFIG}:")
+            _print_snippet(snippet)
+        else:
+            print(f"{label}: configured")
+        for ui, needed in uncovered_uis(extension, config).items():
+            print(
+                f"warning: {WOODGLUE_CONFIG}: no Role but admin may open uis.{ui}; "
+                f"it needs {', '.join(needed)}",
+                file=sys.stderr,
+            )
 
 
 def _warn_after_bar_window(schedule: str, bar_window: dt.timedelta) -> None:

@@ -212,6 +212,83 @@ frame("bars", start="2026-01-01", end="2026-03-31", instruments=["crypto.native.
 call("search", query="NVDA")  # a list of InstrumentCandidate
 ```
 
+## Extensions
+
+An Extension is a separate Python package that adds its own woodglue namespace, UIs, or both
+(ADR-0012). Installing one changes nothing until it is enabled: `cointoss init` lists every
+installed Extension and prints the entries `woodglue.yaml` lacks for it, and never writes them.
+
+### Enabling one
+
+```bash
+uv pip install some-cointoss-extension   # or `uv tool install --with ...` beside a released cointoss
+uv run cointoss init
+```
+
+For an Extension not yet configured, `init` prints something like:
+
+```
+extension sample (A sample Extension): not configured; to enable it, add to woodglue.yaml:
+  namespaces:
+    sample:
+      expose_api: true
+      entries:
+      - type: fragment
+        gref: sample_extension:SampleApp
+        nsref: 'data:'
+  uis:
+    sample:
+      kind: streamlit
+      app: package:sample_extension/app.py
+      grants: [call cointoss, write cointoss, call sample]
+  auth:
+    roles:
+      sample: [view ui:sample, call cointoss, write cointoss, call sample]
+warning: woodglue.yaml: no Role but admin may open uis.sample; it needs view ui:sample, ...
+```
+
+Merge the entries into `woodglue.yaml`, give the Role to the Users who should have it
+(`wgl user`), and restart the service. Once every entry is present under its name, `init`
+says `configured`; it keeps warning while no Role but `admin` holds `view ui:<name>` with each of
+the UI's `grants`.
+
+### Writing one
+
+A package registers its manifest, a `cointoss.extension.Extension`, under the
+`cointoss.extensions` entry point group:
+
+```toml
+[project.entry-points."cointoss.extensions"]
+sample = "sample_extension:EXTENSION"
+```
+
+```python
+from woodglue.config import UiEntry
+
+from cointoss.extension import Extension
+
+EXTENSION = Extension(
+    name="sample",                             # its namespace, and its UIs' prefix
+    summary="A sample Extension.",
+    namespace="sample_extension:SampleApp",    # a NamespaceFragment, or None for UIs only
+    uis={"sample": UiEntry(kind="streamlit", app="package:sample_extension/app.py",
+                           grants=["call cointoss", "write cointoss", "call sample"])},
+    roles={"sample": ["view ui:sample", "call cointoss", "write cointoss", "call sample"]},
+)
+```
+
+The rules:
+
+- **API only.** An Extension reaches cointoss as whoever is using it: a UI through
+  `cointoss.client` with its Delegated Token, a node through woodglue's in-process client
+  (`current_mount.get().sync_client()`). It never imports `cointoss.store` or opens
+  `cointoss.db`. It may import `cointoss.extension`, `cointoss.client` and models such as
+  `cointoss.portable` and `cointoss.instrument.InstrumentId`.
+- **Its own namespace.** Its nodes are `<name>.<node>`, never under `cointoss`, and its UIs are
+  named `<name>` or `<name>_<more>`.
+- **Its own state** only in its own SQLite file, at `current_mount.get().state_path("...")`.
+- **cointoss never imports it**, which a test checks.
+
 ## Pause the daily sweep
 
 ```bash

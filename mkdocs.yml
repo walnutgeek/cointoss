@@ -98,6 +98,7 @@ nav:
           - "0009 Price storage: source-keyed bars": adr/0009-price-storage-source-keyed-bars.md
           - "0010 Datasets read API": adr/0010-datasets-generic-long-framedata-read-api.md
           - "0011 Portable Portfolio format": adr/0011-portable-portfolio-format.md
+          - "0012 Extensions": adr/0012-extensions.md
   - API Reference:
       - Domain:
           - cointoss.instrument: reference/instrument.md
@@ -128,6 +129,7 @@ nav:
           - cointoss.explorer: reference/explorer.md
           - cointoss.client: reference/client.md
           - cointoss.notebook: reference/notebook.md
+          - cointoss.extension: reference/extension.md
           - cointoss.cli: reference/cli.md
   - Releases:
       - v0.0.5: release_notes/v0.0.5.md
