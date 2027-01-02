@@ -73,13 +73,11 @@ def install(
     root: Path,
     monkeypatch: pytest.MonkeyPatch,
     points: dict[str, str],
-    *,
-    package: str = "sample_extension",
-    source: str = SAMPLE,
 ) -> None:
-    """Install `package` with `source` as its `__init__`, registering `points` by entry point."""
+    """Install `sample_extension` with `SAMPLE` as its `__init__`, registering `points`."""
+    package = "sample_extension"
     (root / package).mkdir(parents=True)
-    (root / package / "__init__.py").write_text(textwrap.dedent(source))
+    (root / package / "__init__.py").write_text(textwrap.dedent(SAMPLE))
     (root / package / "app.py").write_text("")
     dist = root / f"{package}-0.1.dist-info"
     dist.mkdir()
@@ -156,10 +154,8 @@ def test_discover_reports_a_broken_entry_point_and_keeps_the_others(
         discover()
     errors: list[ExtensionError] = []
     assert [e.name for e in discover(on_error=errors.append)] == ["sample"]
-    assert [str(e).split(":")[0] for e in errors] == [
-        f"{ENTRY_POINT_GROUP} entry point a_missing (sample_extension",
-        f"{ENTRY_POINT_GROUP} entry point b_dict (sample_extension",
-        f"{ENTRY_POINT_GROUP} entry point d_again",
+    assert [str(e).split(" (")[0] for e in errors] == [
+        f"{ENTRY_POINT_GROUP} entry point {name}" for name in ("a_missing", "b_dict", "d_again")
     ]
     assert "not an Extension" in str(errors[1])
     assert "already installed" in str(errors[2])

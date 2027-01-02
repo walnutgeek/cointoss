@@ -60,7 +60,11 @@ FRAGMENT_NSREF = "data:"
 """The nsref an Extension's fragment is mounted at, as cointoss's own is."""
 
 RESERVED_NAMES = frozenset({"cointoss", "explore", "notebook", "console"})
-"""Names an Extension cannot take: cointoss's namespace, its UIs, and woodglue's Console."""
+"""Names an Extension cannot take: cointoss's namespace, its UIs, and woodglue's Console.
+
+Written out rather than imported from `cointoss.app` and `cointoss.cli`, which every Extension
+would then load with this module; a test keeps them in step.
+"""
 
 _NAME = re.compile(r"[a-z][a-z0-9_]*")
 
@@ -103,7 +107,7 @@ class Extension(BaseModel):
             raise ValueError(f"Role {ADMIN_ROLE!r} is built in")
         for grants in roles.values():
             for grant in grants:
-                Grant.parse(grant)
+                Grant.parse(grant)  # raises on a malformed Grant
         return roles
 
     @model_validator(mode="after")
@@ -147,8 +151,7 @@ def discover(on_error: Callable[[ExtensionError], None] | None = None) -> list[E
             extension = _load(point)
             if extension.name in found:
                 raise ExtensionError(
-                    f"{ENTRY_POINT_GROUP} entry point {point.name}: an Extension named "
-                    f"{extension.name!r} is already installed"
+                    f"{_where(point)}: an Extension named {extension.name!r} is already installed"
                 )
         except ExtensionError as exc:
             if on_error is None:
@@ -159,14 +162,17 @@ def discover(on_error: Callable[[ExtensionError], None] | None = None) -> list[E
     return list(found.values())
 
 
+def _where(point: EntryPoint) -> str:
+    return f"{ENTRY_POINT_GROUP} entry point {point.name} ({point.value})"
+
+
 def _load(point: EntryPoint) -> Extension:
-    where = f"{ENTRY_POINT_GROUP} entry point {point.name} ({point.value})"
     try:
         loaded = point.load()
     except Exception as exc:
-        raise ExtensionError(f"{where}: {type(exc).__name__}: {exc}") from exc
+        raise ExtensionError(f"{_where(point)}: {type(exc).__name__}: {exc}") from exc
     if not isinstance(loaded, Extension):
-        raise ExtensionError(f"{where}: is a {type(loaded).__name__}, not an Extension")
+        raise ExtensionError(f"{_where(point)}: is a {type(loaded).__name__}, not an Extension")
     return loaded
 
 
