@@ -146,6 +146,10 @@ _Avoid_: event, adjustment, split factor
 A re-fetch that changed an already-stored Bar in a way no Corporate Action explains.
 _Avoid_: correction, revision, fixup
 
+**Plausible Date Range**:
+A run of consecutive stored sessions of one Instrument whose low-high range, widened by a tolerance, holds a given price per share (the close alone for a close-only source): when that price could have been paid. Consecutive means adjacent among the stored Bars, so a date with no Bar does not break a run. A price matching none is tried again unadjusted across each later split, and failing that gets its nearest closes. Evidence for a purchase date, never a recorded fact.
+_Avoid_: match, purchase window, candidate date
+
 ### Reading
 
 **Dataset**:

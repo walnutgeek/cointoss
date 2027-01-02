@@ -20,10 +20,11 @@ An Extension is a Python package that registers an `Extension` manifest under th
     )
 
 An Extension reaches cointoss only through the API, as the Caller: a UI with its Delegated
-Token through `cointoss.client`, a node through woodglue's in-process client
-(`current_mount.get().sync_client()`). It never imports `cointoss.store` or opens
-`cointoss.db`; what it may import is this module, `cointoss.client`, and models such as
-`cointoss.portable` and `cointoss.instrument.InstrumentId`. Its own state, if any, is its own
+Token through `cointoss.client`, an async node through woodglue's in-process client
+(`current_mount.get().client()`, with `cointoss.client.frame_data` for a Dataset). It never
+imports `cointoss.store` or opens `cointoss.db`; what it may import is this module,
+`cointoss.client`, and models such as `cointoss.portable`, `cointoss.instrument.InstrumentId`,
+`cointoss.search_model` and `cointoss.history_model`, none of which loads the store. Its own state, if any, is its own
 SQLite file at `current_mount.get().state_path(...)`.
 
 Wiring is opt-in. `discover` loads every installed manifest; `cointoss init` prints, for each,

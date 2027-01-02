@@ -29,6 +29,18 @@ Calls block, inside a running event loop too, as in a Jupyter kernel: `Client` i
 context manager; the module functions open and close one per call. Needs pandas, from the
 `notebook` or `ui` extra.
 
+What is cointoss's own, method names qualified with the namespace (`qualified`) and a Dataset
+read (`frame_data`, `typed`), works over any woodglue client, so an Extension's node shares it
+through woodglue's in-process client (ADR-0012):
+
+    from woodglue.mount import current_mount
+
+    bars = await frame_data(current_mount.get().client(), "bars", start=..., end=...)
+
+This module imports no store, and a `Client` given both a URL and a token loads none: only
+resolving them from the local instance imports `cointoss.cli`. An Extension's UI process thus
+never loads `cointoss.store`.
+
 A node slower than an HTTP round trip, such as `ensure_history`'s first fetch, runs as a
 woodglue Operation, kept by the server until its result is read:
 
@@ -45,17 +57,25 @@ from typing import TYPE_CHECKING, Any
 
 from lythonic.frame import FrameData
 from typing_extensions import override
-from woodglue.client import SyncWoodglueClient
+from woodglue.client import BaseSyncWoodglueClient, BaseWoodglueClient, SyncWoodglueClient
 from woodglue.operations import Operation
 
-from cointoss.cli import Endpoint, resolve_endpoint
-from cointoss.config import resolve_data_dir
-from cointoss.datasets import DEFAULT_NAMESPACE, DatasetView, columns_of, typed_frame
+from cointoss.dataset_model import DEFAULT_NAMESPACE, DatasetView, columns_of, typed_frame
+from cointoss.endpoint import Endpoint
 
 if TYPE_CHECKING:
     import pandas as pd
 
-__all__ = ["Client", "call", "datasets", "frame", "qualified"]
+__all__ = [
+    "Client",
+    "Endpoint",
+    "call",
+    "datasets",
+    "frame",
+    "frame_data",
+    "qualified",
+    "typed",
+]
 
 
 def qualified(namespace: str, method: str) -> str:
@@ -69,6 +89,48 @@ def qualified(namespace: str, method: str) -> str:
     'cointoss.data:frame'
     """
     return method if "." in method or ":" in method else f"{namespace}:{method}"
+
+
+async def frame_data(
+    client: BaseWoodglueClient, name: str, /, *, namespace: str = DEFAULT_NAMESPACE, **params: Any
+) -> FrameData:
+    """Dataset `name` read with `params` through any async woodglue client, as sent: no pandas.
+
+    A date column holds ISO text. A refused read raises woodglue's typed error.
+    """
+    return await client.call(
+        qualified(namespace, "frame"), return_type=FrameData, dataset=name, params=params
+    )
+
+
+def typed(
+    client: BaseSyncWoodglueClient,
+    name: str,
+    /,
+    *,
+    namespace: str = DEFAULT_NAMESPACE,
+    **params: Any,
+) -> pd.DataFrame:
+    """Dataset `name` read with `params` through any blocking woodglue client, typed as
+    `cointoss.dataset_model.typed_frame` types it. Needs pandas.
+    """
+    described: list[DatasetView] = client.call(
+        qualified(namespace, "datasets"), return_type=list[DatasetView]
+    )
+    data: FrameData = client.call(
+        qualified(namespace, "frame"), return_type=FrameData, dataset=name, params=params
+    )
+    return typed_frame(data, columns_of(described, name))
+
+
+def _endpoint(url: str | None, token: str | None, data_dir: Path | None) -> Endpoint:
+    if url and token:
+        return Endpoint(url, token)
+    # Imported here: `cointoss.cli` loads the store, which a caller naming both never needs.
+    from cointoss.cli import resolve_endpoint
+    from cointoss.config import resolve_data_dir
+
+    return resolve_endpoint(resolve_data_dir(data_dir).expanduser().absolute(), url, token)
 
 
 class Client(SyncWoodglueClient):
@@ -91,8 +153,7 @@ class Client(SyncWoodglueClient):
         data_dir: Path | None = None,
         namespace: str = DEFAULT_NAMESPACE,
     ) -> None:
-        home = resolve_data_dir(data_dir).expanduser().absolute()
-        self.endpoint = resolve_endpoint(home, url, token)
+        self.endpoint = _endpoint(url, token, data_dir)
         self.namespace = namespace
         super().__init__(self.endpoint.url, token=self.endpoint.token)
 
@@ -128,9 +189,7 @@ class Client(SyncWoodglueClient):
 
         A `date` param may be given as a `datetime.date`.
         """
-        described: list[DatasetView] = self.call("datasets", return_type=list[DatasetView])
-        data: FrameData = self.call("frame", return_type=FrameData, dataset=name, params=params)
-        return typed_frame(data, columns_of(described, name))
+        return typed(self, name, namespace=self.namespace, **params)
 
     @override
     def __enter__(self) -> Client:

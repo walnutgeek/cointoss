@@ -19,38 +19,14 @@ bars of an Instrument never traded go stale, which is accepted.
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import ClassVar
-
-from pydantic import BaseModel, ConfigDict
 
 from cointoss.backfill import BackfillReport, WriteLock, backfill
+from cointoss.history_model import HistoryOutcome
 from cointoss.instrument import InstrumentId, Source
 from cointoss.prices import as_utc
 from cointoss.store import Store
 
 __all__ = ["HistoryOutcome", "ensure_history"]
-
-
-class HistoryOutcome(BaseModel):
-    """What `ensure_history` did for one Instrument.
-
-    `minted` says whether naming it stored a new Instrument. `fetched` says whether the backfill
-    ran; it does not for an Instrument with bars unless refreshed. `bars_written` counts every bar
-    written at either source. `first_date` and `last_date` span the Instrument's resolved bars
-    after the fetch, dated by the session each closes; both are None with no bar. `failed` maps
-    a source whose history was not had this time to why: a fetch that failed, a Yahoo pair
-    refused, or no identifier at that source.
-    """
-
-    model_config: ClassVar[ConfigDict] = ConfigDict(frozen=True)
-
-    instrument_id: InstrumentId
-    minted: bool
-    fetched: bool
-    bars_written: int
-    first_date: date | None
-    last_date: date | None
-    failed: dict[Source, str]
 
 
 async def ensure_history(

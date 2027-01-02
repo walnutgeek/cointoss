@@ -1,15 +1,19 @@
 """The import wizard Extension, driven by `streamlit.testing.v1.AppTest` against a served instance.
 
 The instance is `tests.test_client.instance`, served from a thread, with the network stubbed as
-for the reconstruct notebook (`tests.test_notebook.stub_network`); the wizard calls it over
-HTTP through `cointoss.client` as Bob, whose `portfolio` Role reads and writes the namespace
-and who already holds a Portfolio named `main`. Nothing leaves the loopback interface.
+for the reconstruct notebook (`tests.test_notebook.stub_network`) and the wizard's namespace
+mounted as `init` prints it. The wizard calls it over HTTP through `cointoss.client` as Bob,
+whose `portfolio` Role reads and writes the namespace, whose `import_wizard` Role calls the
+wizard's, and who already holds a Portfolio named `main`. BTC has a bar on day 6 besides the
+seeded ones, so a price of 102.5 has two Plausible Date Ranges. Nothing leaves the loopback
+interface.
 """
 
 from __future__ import annotations
 
 import textwrap
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from itertools import takewhile
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -18,17 +22,21 @@ import pytest
 import yaml
 from streamlit.testing.v1 import AppTest
 from woodglue.config import WoodglueConfig
+from woodglue.rpc_errors import InvalidParams, MethodNotFound, NotFound, WoodglueRpcError
 
 from cointoss.cli import main as cli_main
 from cointoss.client import Client
 from cointoss.config import HOME_ENV
-from cointoss.extension import discover, missing_config, uncovered_uis
+from cointoss.extension import discover, missing_config, namespace_entry, uncovered_uis
+from cointoss.instrument import InstrumentId, Source
 from cointoss.portfolio import TradeKind
 from cointoss.sources.coingecko import CoinListItem
 from cointoss.store import Store
-from cointoss_import_wizard import EXTENSION
+from cointoss_import_wizard import EXTENSION, NAME
+from cointoss_import_wizard.app import PLAUSIBLE_DATES
+from cointoss_import_wizard.dates import Basis, PlausibleRange
 from tests.test_client import CLIENT_ENV, Instance, instance
-from tests.test_datasets import day
+from tests.test_datasets import bar, day
 from tests.test_notebook import COINS, stub_network
 
 BRIDGED = CoinListItem(id="bridged-eth", symbol="eth", name="Bridged Ether")
@@ -40,13 +48,30 @@ class Served(NamedTuple):
     url: str
 
 
-@pytest.fixture
-def served(monkeypatch: pytest.MonkeyPatch) -> Iterator[Served]:
+BTC = InstrumentId("crypto.native.btc")
+WIZARD_ONLY = "wizard_only"
+"""A Role calling the wizard's namespace but not cointoss's."""
+WIRED = {
+    "namespaces": {NAME: namespace_entry(EXTENSION)},
+    "auth": {"roles": {**EXTENSION.roles, WIZARD_ONLY: [f"call {NAME}"]}},
+}
+
+
+@contextmanager
+def serve(monkeypatch: pytest.MonkeyPatch, bob_roles: Sequence[str]) -> Iterator[Served]:
     for name in CLIENT_ENV:
         monkeypatch.delenv(name, raising=False)
     stub_network(monkeypatch, [*COINS, BRIDGED])
-    with instance() as inst:
+    with instance(extra=WIRED, bob_roles=bob_roles) as inst:
+        with Store(inst.home / "cointoss.db") as store:
+            store.upsert_bars([bar(BTC, Source.COINGECKO, 6, 102.2)])
         yield Served(inst, Client(data_dir=inst.home).endpoint.url)
+
+
+@pytest.fixture
+def served(monkeypatch: pytest.MonkeyPatch) -> Iterator[Served]:
+    with serve(monkeypatch, [NAME]) as s:
+        yield s
 
 
 def wizard(url: str, token: str) -> None:
@@ -68,8 +93,8 @@ def app(served: Served) -> AppTest:
     ).run()
 
 
-def to_review(at: AppTest) -> AppTest:
-    """Through positions, resolve and history to the review step, with `CSV`."""
+def to_dates(at: AppTest) -> AppTest:
+    """Through positions, resolve and history to the purchase dates step, with `CSV`."""
     at.text_area(key="csv").input(CSV)
     at.button(key="use_csv").click().run()
     at.button(key="to_resolve").click().run()
@@ -82,17 +107,36 @@ def to_review(at: AppTest) -> AppTest:
     assert not at.exception and not at.error, at.error
     loaded: Any = at.dataframe[0].value
     assert loaded["instrument_id"].tolist() == ["crypto.native.btc", "crypto.native.eth"]
+    at.button(key="to_dates").click().run()
+    assert not at.exception and not at.error, at.error
+    return at
+
+
+def to_review(at: AppTest) -> AppTest:
+    """Through to the review step with `CSV`, every date left as the wizard picks it."""
+    at = to_dates(at)
     at.button(key="to_review").click().run()
     assert not at.exception and not at.error, at.error
     return at
 
 
 def test_the_wizard_imports_a_portfolio_of_synthetic_trades(served: Served):
-    at = to_review(app(served))
+    at = to_dates(app(served))
+    # A row with a cost offers its ranges, the most recent first and picked; ETH has no cost.
+    first = at.selectbox(key="range.0")
+    assert first.index == 0 and len(first.options) == 2
+    assert first.options[0].startswith("2024-03-06, close 102.2; 2024-03-06..2024-03-06")
+    assert first.options[1].startswith("2024-03-02, close 102; 2024-03-02..2024-03-03")
+    assert at.selectbox(key="range.2").options[0].startswith("2024-03-05, close 200")
+    assert [s.key for s in at.selectbox] == ["range.0", "range.2"]
+    first.set_value(1)
+    at.date_input(key="default_date").set_value(day(3))
+    at.date_input(key="date.2").set_value(day(4))
+    at.button(key="to_review").click().run()
+    assert not at.exception and not at.error, at.error
+
     at.text_input(key="name").input("wizard")
     at.text_input(key="custodian").input("Kraken")
-    at.date_input(key="default_date").set_value(day(3))
-    at.date_input(key="date.1").set_value(day(2))
     at.button(key="import").click().run()
     assert not at.exception and not at.error, at.error
     assert at.success[0].value.startswith("Portfolio ")
@@ -103,11 +147,59 @@ def test_the_wizard_imports_a_portfolio_of_synthetic_trades(served: Served):
         trades = store.trades_of(portfolio.id)
     assert portfolio.custodian == "Kraken"
     assert [(str(t.instrument_id), t.traded_at.date(), t.quantity, t.cost) for t in trades] == [
-        ("crypto.native.eth", day(2), 1.0, None),
-        ("crypto.native.btc", day(3), 2.0, 205.0),
-        ("crypto.native.btc", day(3), 0.5, 100.0),
+        ("crypto.native.btc", day(2), 2.0, 205.0),
+        ("crypto.native.eth", day(3), 1.0, None),
+        ("crypto.native.btc", day(4), 0.5, 100.0),
     ]
     assert all(t.kind is TradeKind.SYNTHETIC and t.traded_at.hour == 12 for t in trades)
+    assert trades[0].note is not None
+    assert trades[0].note.endswith("; date from 2024-03-02..2024-03-03, as given")
+    assert "date from" not in (trades[2].note or "")
+
+
+def test_without_the_wizards_grant_every_row_takes_the_default_date(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    with serve(monkeypatch, []) as served:
+        at = to_dates(app(served))
+        assert not list(at.selectbox)
+        assert [w.value.split(":")[0] for w in at.warning] == ["row 1", "row 3"]
+        at.date_input(key="default_date").set_value(day(3))
+        at.button(key="to_review").click().run()
+        assert not at.exception and not at.error, at.error
+        table: Any = at.dataframe[0].value
+        assert sorted(set(table["traded_at"].tolist())) == ["2024-03-03T12:00:00+00:00"]
+
+
+def test_plausible_dates_reads_the_callers_bars(served: Served):
+    with Client(served.url, served.instance.bob_token) as c:
+        found = c.call(PLAUSIBLE_DATES, instrument_id=str(BTC), price=102.5)
+        assert all(isinstance(r, PlausibleRange) for r in found)
+        assert [(r.first, r.last, r.sessions, r.closest_date) for r in found] == [
+            (day(6), day(6), 1, day(6)),
+            (day(2), day(3), 2, day(2)),
+        ]
+        (nearest, *_) = c.call(PLAUSIBLE_DATES, instrument_id=str(BTC), price=150.0)
+        assert (nearest.basis, nearest.closest_date) == (Basis.NEAREST, day(3))
+        with pytest.raises(NotFound):
+            c.call(PLAUSIBLE_DATES, instrument_id="crypto.native.nope", price=1.0)
+        with pytest.raises(InvalidParams):
+            c.call(PLAUSIBLE_DATES, instrument_id=str(BTC), price=0.0)
+
+
+def test_a_caller_without_call_cointoss_gets_the_access_error(served: Served):
+    """The error a direct read would get: woodglue hides a namespace the Caller may not call."""
+    auth = served.instance.auth
+    carol = auth.create_service_user("carol").id
+    auth.assign_role(carol, WIZARD_ONLY)
+    token = auth.create_token(carol, "wizard").secret
+    with Client(served.url, token) as c:
+        with pytest.raises(WoodglueRpcError) as direct:
+            c.call("frame", dataset="bars", params={"start": day(1), "end": day(6)})
+        with pytest.raises(WoodglueRpcError) as refused:
+            c.call(PLAUSIBLE_DATES, instrument_id=str(BTC), price=102.5)
+    assert isinstance(refused.value, MethodNotFound)
+    assert (refused.value.code, refused.value.message) == (direct.value.code, direct.value.message)
 
 
 def test_a_name_already_held_is_reported_as_a_conflict(served: Served):
@@ -158,12 +250,14 @@ def test_init_prints_the_wizards_entries_until_they_are_configured(
     printed = out.split(header)[1].split("\n", 1)[1]
     snippet = yaml.safe_load(textwrap.dedent("".join(takewhile_indented(printed))))
     assert snippet["uis"]["import_wizard"]["app"] == "package:cointoss_import_wizard/app.py"
-    assert "namespaces" not in snippet
+    (entry,) = snippet["namespaces"]["import_wizard"]["entries"]
+    assert entry["gref"] == "cointoss_import_wizard.nodes:ImportWizardApp"
     assert snippet["auth"]["roles"]["import_wizard"][0] == "view ui:import_wizard"
 
     woodglue_yaml = home / "woodglue.yaml"
     raw = yaml.safe_load(woodglue_yaml.read_text())
     raw["uis"] = {**raw.get("uis", {}), **snippet["uis"]}
+    raw["namespaces"] |= snippet["namespaces"]
     raw["auth"]["roles"] |= snippet["auth"]["roles"]
     woodglue_yaml.write_text(yaml.safe_dump(raw))
     assert cli_main(["init", "--data-dir", str(home)]) == 0

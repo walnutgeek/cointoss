@@ -1,6 +1,6 @@
 """The import wizard's Streamlit script, served by woodglue at `/ui/import_wizard/`.
 
-Four steps, each kept in Streamlit's session state so a rerun does not repeat a call:
+Five steps, each kept in Streamlit's session state so a rerun does not repeat a call:
 
 - **Positions.** Paste a CSV, or edit the table, with the columns `ticker, source, quantity,
   cost_per_share` (cost optional); several lots of a ticker are several rows.
@@ -9,12 +9,17 @@ Four steps, each kept in Streamlit's session state so a rerun does not repeat a 
 - **Load history.** One `ensure_history` per Instrument, submitted as an Operation and waited
   on, with progress. Operation ids are fixed per wizard session, so a rerun waits on the same
   Operations rather than submitting again.
-- **Review and import.** Portfolio name, kind and custodian, and a date for every row (one
-  default, today UTC, overridable per row); then `import_portfolio` into a new Portfolio, or
-  the Portable Portfolio downloaded as JSON.
+- **Purchase dates.** A date for every row. A row with a cost per share gets its Plausible
+  Date Ranges from `import_wizard.data:plausible_dates`, one call per Instrument and price,
+  and takes the closest session of the one picked, the most recent by default. A row without
+  a cost, or whose ranges cannot be had, takes one default date, today UTC. Any row may be
+  given another date.
+- **Review and import.** Portfolio name, kind and custodian; then `import_portfolio` into a
+  new Portfolio, or the Portable Portfolio downloaded as JSON.
 
-It reaches cointoss only through `cointoss.client`, with the Delegated Token woodglue forwards
-for the viewer and `WOODGLUE_URL`, so it can do exactly what the viewer could. What it decides
+It reaches cointoss and its own namespace only through `cointoss.client`, with the Delegated
+Token woodglue forwards for the viewer and `WOODGLUE_URL`, so it can do exactly what the
+viewer could. What it decides
 is in `cointoss_import_wizard.wizard`. `render` takes the viewer and a client factory, so a
 test can drive it against any instance.
 """
@@ -36,12 +41,13 @@ from woodglue.rpc_errors import Conflict, WoodglueRpcError
 from woodglue.ui_support import TOKEN_HEADER, ViewingUser, current_user
 
 from cointoss.client import Client
-from cointoss.history import HistoryOutcome
-from cointoss.instrument import Source
+from cointoss.history_model import HistoryOutcome
+from cointoss.instrument import InstrumentId, Source
 from cointoss.portable import ImportOutcome, PortableHeader, PortablePortfolio
 from cointoss.portfolio import PortfolioKind
-from cointoss.search import InstrumentCandidate
+from cointoss.search_model import InstrumentCandidate
 from cointoss_import_wizard import NAME
+from cointoss_import_wizard.dates import DEFAULT_TOLERANCE, PlausibleRange, range_label
 from cointoss_import_wizard.wizard import (
     COLUMNS,
     PositionError,
@@ -58,8 +64,10 @@ from cointoss_import_wizard.wizard import (
 
 ClientFactory = Callable[[], Client]
 
-STEPS = ("Positions", "Resolve", "Load history", "Review and import")
-POSITIONS, RESOLVE, HISTORY, REVIEW = range(len(STEPS))
+STEPS = ("Positions", "Resolve", "Load history", "Purchase dates", "Review and import")
+POSITIONS, RESOLVE, HISTORY, DATES, REVIEW = range(len(STEPS))
+
+PLAUSIBLE_DATES = f"{NAME}.data:plausible_dates"
 
 SEARCH_LIMIT = 10
 """Candidates per source: enough to pick from once filtered to the ticker, as the notebook asks."""
@@ -80,14 +88,20 @@ LOADED_POSITIONS = "positions"
 CANDIDATES = "candidates"
 PICKED = "picked"
 HISTORIES = "histories"
+RANGES = "ranges"
+CHOSEN = "chosen"
 IMPORTED = "imported"
 DOWNSTREAM = {
     # A new run id, so a ticker picked anew is not sent under its earlier Operation's id.
-    POSITIONS: (CANDIDATES, PICKED, RUN, HISTORIES, IMPORTED),
-    RESOLVE: (PICKED, RUN, HISTORIES, IMPORTED),
-    HISTORY: (HISTORIES, IMPORTED),
+    POSITIONS: (CANDIDATES, PICKED, RUN, HISTORIES, RANGES, CHOSEN, IMPORTED),
+    RESOLVE: (PICKED, RUN, HISTORIES, RANGES, CHOSEN, IMPORTED),
+    HISTORY: (HISTORIES, RANGES, CHOSEN, IMPORTED),
+    DATES: (CHOSEN, IMPORTED),
     REVIEW: (IMPORTED,),
 }
+
+Ranges = list[PlausibleRange] | str
+"""A row's Plausible Date Ranges, or why they could not be had."""
 
 
 def _message(exc: Exception) -> str:
@@ -296,7 +310,99 @@ def _history_step(client: ClientFactory) -> None:
     back, forward = st.columns(2)
     if back.button("Back", key="back"):
         _go(RESOLVE)
+    if forward.button("Next: purchase dates", type="primary", key="to_dates"):
+        _go(DATES)
+
+
+def _plausible_ranges(
+    client: ClientFactory, positions: list[PositionRow], ids: list[InstrumentId]
+) -> dict[int, Ranges]:
+    """Each row with a cost's ranges, one `plausible_dates` call per Instrument and price."""
+    asked: dict[tuple[InstrumentId, float], Ranges] = {}
+    rows: dict[int, Ranges] = {}
+    with st.spinner("Matching purchase dates..."), client() as c:
+        for n, (position, instrument_id) in enumerate(zip(positions, ids, strict=True)):
+            if position.cost_per_share is None:
+                continue
+            key = (instrument_id, position.cost_per_share)
+            if key not in asked:
+                try:
+                    asked[key] = c.call(
+                        PLAUSIBLE_DATES,
+                        instrument_id=str(instrument_id),
+                        price=position.cost_per_share,
+                        tolerance=DEFAULT_TOLERANCE,
+                        return_type=list[PlausibleRange],
+                    )
+                except API_ERRORS as exc:
+                    asked[key] = _message(exc)
+            rows[n] = asked[key]
+    return rows
+
+
+def _range_at(ranges: list[PlausibleRange], index: int) -> str:
+    return range_label(ranges[index])
+
+
+def _dates_step(client: ClientFactory) -> None:
+    positions: list[PositionRow] = st.session_state[LOADED_POSITIONS]
+    outcomes: dict[TickerKey, HistoryOutcome] = st.session_state[HISTORIES]
+    ids = [outcomes[p.key].instrument_id for p in positions]
+    if RANGES not in st.session_state:
+        try:
+            st.session_state[RANGES] = _plausible_ranges(client, positions, ids)
+        except API_ERRORS as exc:
+            st.session_state[RANGES] = {
+                n: _message(exc) for n, p in enumerate(positions) if p.cost_per_share is not None
+            }
+    found: dict[int, Ranges] = st.session_state[RANGES]
+
+    st.write(
+        "A row with a cost per share offers the runs of sessions whose low-high range, widened "
+        f"by {DEFAULT_TOLERANCE:.0%}, holds its price, most recent first; it takes the closest "
+        "session of the one picked. Each Trade is dated at 12:00 UTC."
+    )
+    default = st.date_input(
+        "Date of rows without a matched date",
+        value=dt.datetime.now(dt.UTC).date(),
+        key="default_date",
+    )
+    chosen: list[tuple[dt.date, PlausibleRange | None]] = []
+    for n, position in enumerate(positions):
+        cost = "" if position.cost_per_share is None else f" at {position.cost_per_share:g}"
+        st.markdown(f"**row {n + 1}**: {position.quantity:g} {position.ticker}{cost}")
+        ranges = found.get(n)
+        matched: PlausibleRange | None = None
+        if isinstance(ranges, str):
+            st.warning(f"row {n + 1}: no purchase dates matched: {ranges}")
+        elif ranges == []:
+            st.warning(f"row {n + 1}: no bars to match its price against")
+        elif ranges is not None:
+            index: int = st.selectbox(
+                f"row {n + 1}: {len(ranges)} plausible date ranges",
+                range(len(ranges)),
+                format_func=partial(_range_at, ranges),
+                key=f"range.{n}",
+            )
+            matched = ranges[index]
+        override = st.date_input(
+            f"row {n + 1}: another date, left empty for "
+            + ("the default date" if matched is None else "the matched one"),
+            value=None,
+            key=f"date.{n}",
+        )
+        if override is not None:
+            chosen.append((override, None))
+        elif matched is not None:
+            chosen.append((matched.closest_date, matched))
+        else:
+            chosen.append((default, None))
+
+    back, forward = st.columns(2)
+    if back.button("Back", key="back"):
+        _go(HISTORY)
     if forward.button("Next: review", type="primary", key="to_review"):
+        st.session_state[CHOSEN] = chosen
         _go(REVIEW)
 
 
@@ -304,31 +410,15 @@ def _review_step(client: ClientFactory) -> None:
     positions: list[PositionRow] = st.session_state[LOADED_POSITIONS]
     picked: dict[TickerKey, InstrumentCandidate] = st.session_state[PICKED]
     outcomes: dict[TickerKey, HistoryOutcome] = st.session_state[HISTORIES]
+    chosen: list[tuple[dt.date, PlausibleRange | None]] = st.session_state[CHOSEN]
 
     name = st.text_input("Portfolio name", value=DEFAULT_NAME, key="name")
     kind = st.selectbox("Kind", [k.value for k in PortfolioKind], key="kind")
     custodian = st.text_input("Custodian (optional)", key="custodian")
-    default = st.date_input(
-        "Date of every position",
-        value=dt.datetime.now(dt.UTC).date(),
-        help="Each Trade is dated at 12:00 UTC on it; override it per row below.",
-        key="default_date",
-    )
-
-    st.caption("Dates per row, left empty for the date above")
-    dates: list[dt.date] = []
-    for n, position in enumerate(positions):
-        cost = "" if position.cost_per_share is None else f" at {position.cost_per_share:g}"
-        override = st.date_input(
-            f"row {n + 1}: {position.quantity:g} {position.ticker}{cost}",
-            value=None,
-            key=f"date.{n}",
-        )
-        dates.append(override or default)
 
     trades = [
-        trade_for(p, picked[p.key], outcomes[p.key].instrument_id, on)
-        for p, on in zip(positions, dates, strict=True)
+        trade_for(p, picked[p.key], outcomes[p.key].instrument_id, on, matched)
+        for p, (on, matched) in zip(positions, chosen, strict=True)
     ]
     header = PortableHeader(
         name=name.strip(), kind=PortfolioKind(kind), custodian=custodian.strip() or None
@@ -347,7 +437,7 @@ def _review_step(client: ClientFactory) -> None:
 
     back, do_import, download = st.columns(3)
     if back.button("Back", key="back"):
-        _go(HISTORY)
+        _go(DATES)
     download.download_button(
         "Download Portable Portfolio",
         json.dumps(portable.model_dump(mode="json"), indent=2) + "\n",
@@ -406,6 +496,8 @@ def render(user: ViewingUser | None, client: ClientFactory | None) -> None:
         _resolve_step(client)
     elif step == HISTORY:
         _history_step(client)
+    elif step == DATES:
+        _dates_step(client)
     else:
         _review_step(client)
 

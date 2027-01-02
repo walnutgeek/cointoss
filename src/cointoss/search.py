@@ -23,11 +23,10 @@ import datetime as dt
 import math
 import time
 from collections.abc import Iterable, Iterator
-from typing import Any, ClassVar
-
-from pydantic import BaseModel, ConfigDict
+from typing import Any
 
 from cointoss.instrument import AmbiguousSymbol, Instrument, InstrumentId, Source, normalize_symbol
+from cointoss.search_model import InstrumentCandidate
 from cointoss.sources.coingecko import CoinGeckoClient, CoinListItem
 from cointoss.sources.yahoofinance import lookup
 from cointoss.store import Store
@@ -47,28 +46,6 @@ COIN_LIST_TTL = 6 * 3600.0
 
 # Yahoo's `quoteType`s with a name cointoss already uses; any other is passed through.
 _YAHOO_KIND = {"equity": "stock", "cryptocurrency": "crypto"}
-
-
-class InstrumentCandidate(BaseModel):
-    """A symbol at a source that may name an Instrument, with the one it is when stored.
-
-    `kind` is `stock` or `crypto` for a stored Instrument or a coin, and Yahoo's own quote
-    type otherwise (`etf`, `mutualfund`, `index`, `future`, `currency`). `has_bars` and
-    `first_bar` describe the stored Instrument's bars, dated by session, so a caller can tell
-    whether `ensure_history` is needed; an unstored candidate has none.
-    """
-
-    model_config: ClassVar[ConfigDict] = ConfigDict(frozen=True)
-
-    source: Source
-    symbol: str
-    name: str | None = None
-    kind: str
-    exchange: str | None = None
-    coingecko_id: str | None = None
-    instrument_id: InstrumentId | None = None
-    has_bars: bool = False
-    first_bar: dt.date | None = None
 
 
 class CoinList:

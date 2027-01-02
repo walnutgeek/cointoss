@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -18,7 +18,7 @@ from typing import Any, NamedTuple, cast
 
 import pandas as pd
 import pytest
-from woodglue.auth_store import ADMIN_USER_ID
+from woodglue.auth_store import ADMIN_USER_ID, AuthStore
 from woodglue.rpc_errors import NotFound, WoodglueRpcError
 
 from cointoss.app import PORTFOLIO_ROLE
@@ -36,6 +36,7 @@ class Instance(NamedTuple):
     home: Path
     bob_token: str
     bob: str
+    auth: AuthStore
 
 
 CLIENT_ENV = (HOME_ENV, "COINTOSS_URL", "COINTOSS_TOKEN")
@@ -43,20 +44,26 @@ CLIENT_ENV = (HOME_ENV, "COINTOSS_URL", "COINTOSS_TOKEN")
 
 
 @contextmanager
-def instance(uis: dict[str, Any] | None = None) -> Iterator[Instance]:
+def instance(
+    uis: dict[str, Any] | None = None,
+    extra: dict[str, Any] | None = None,
+    bob_roles: Sequence[str] = (),
+) -> Iterator[Instance]:
     """An initialized instance, seeded with Alice's (the admin's) and Bob's Portfolios, served.
 
-    `uis` are added to its `woodglue.yaml`, as `tests.test_cli_portfolio.serving` adds them.
+    `uis` and `extra` go into its `woodglue.yaml` as `tests.test_cli_portfolio.serving` puts
+    them. Bob holds the `portfolio` Role and `bob_roles`.
     """
     with TemporaryDirectory() as tmp:
         home = Path(tmp) / "instance"
-        with serving(home, uis) as auth:
+        with serving(home, uis, extra) as auth:
             bob = auth.create_service_user("bob").id
-            auth.assign_role(bob, PORTFOLIO_ROLE)
+            for role in (PORTFOLIO_ROLE, *bob_roles):
+                auth.assign_role(bob, role)
             seed(home / "cointoss.db", alice=ADMIN_USER_ID, bob=bob)
             with Store(home / "cointoss.db") as store:
                 assert store.portfolios_of(bob)
-            yield Instance(home, auth.create_token(bob, "notebook").secret, bob)
+            yield Instance(home, auth.create_token(bob, "notebook").secret, bob, auth)
 
 
 @pytest.fixture

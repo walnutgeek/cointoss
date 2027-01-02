@@ -17,7 +17,7 @@ from contextlib import contextmanager
 from datetime import timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import Any, cast
 
 import pytest
 import yaml
@@ -29,6 +29,7 @@ from woodglue.apps.system_api import build_system_namespace
 from woodglue.auth_store import AuthStore
 from woodglue.cli import load_namespaces
 from woodglue.config import NamespaceEntry, load_config
+from woodglue.mount import MountContext
 from woodglue.operations import OperationStore
 
 from cointoss.app import PORTFOLIO_GRANTS, PORTFOLIO_ROLE
@@ -49,20 +50,39 @@ def home(monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
         yield Path(tmp) / "instance"
 
 
+def merged(base: dict[str, Any], extra: dict[str, Any]) -> dict[str, Any]:
+    """`base` with `extra` merged in: a mapping into the mapping it meets, anything else replacing.
+
+    >>> merged({"a": {"b": 1, "c": 2}, "d": 3}, {"a": {"c": 4}, "e": 5})
+    {'a': {'b': 1, 'c': 4}, 'd': 3, 'e': 5}
+    """
+    out = dict(base)
+    for key, value in extra.items():
+        met: Any = out.get(key)
+        if isinstance(met, dict) and isinstance(value, dict):
+            out[key] = merged(cast(dict[str, Any], met), cast(dict[str, Any], value))
+        else:
+            out[key] = value
+    return out
+
+
 @contextmanager
-def serving(home: Path, uis: dict[str, Any] | None = None) -> Iterator[AuthStore]:
+def serving(
+    home: Path, uis: dict[str, Any] | None = None, extra: dict[str, Any] | None = None
+) -> Iterator[AuthStore]:
     """`cointoss init` an instance on a free port and serve it from a thread until the block ends.
 
     `uis` are added to its `woodglue.yaml`; their processes are not started, so woodglue
-    answers 503 for one to a viewer it lets through.
+    answers 503 for one to a viewer it lets through. `extra` is merged into it, a mapping
+    into the mapping it meets, so it may add namespaces or Roles.
     """
     sock, port = bind_unused_port()
     assert main(["init", "--data-dir", str(home), "--port", str(port)]) == 0
-    if uis:
+    if uis or extra:
         woodglue_yaml = home / "woodglue.yaml"
         config = yaml.safe_load(woodglue_yaml.read_text())
         woodglue_yaml.write_text(
-            yaml.safe_dump({**config, "uis": {**config.get("uis", {}), **uis}})
+            yaml.safe_dump(merged(config, {"uis": uis or {}, **(extra or {})}))
         )
     config = load_config(home)
     auth = AuthStore(home / "auth.db", config.auth.resolved_roles())
@@ -78,7 +98,11 @@ def serving(home: Path, uis: dict[str, Any] | None = None) -> Iterator[AuthStore
         operations = OperationRunner(OperationStore(home / "operations.db", ttl=ttl))
         system = build_system_namespace(namespaces, None, auth, operations=operations)
         namespaces["system"] = (system, NamespaceEntry(gref="builtin:system", expose_api=True))
-        app = create_app(namespaces, config=config, auth_store=auth, operations=operations)
+        # A mount per namespace, so a node's in-process client reaches the others.
+        mounts = {prefix: MountContext(prefix, home) for prefix in namespaces}
+        app = create_app(
+            namespaces, config=config, mounts=mounts, auth_store=auth, operations=operations
+        )
         server = HTTPServer(app)
         server.add_sockets([sock])
         started.set()

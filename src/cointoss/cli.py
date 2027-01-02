@@ -101,7 +101,7 @@ from contextlib import contextmanager
 from importlib.resources import files
 from pathlib import Path
 from string import Template
-from typing import Any, NamedTuple, TypeVar
+from typing import Any, TypeVar
 
 import yaml
 from croniter import CroniterError, croniter
@@ -148,6 +148,7 @@ from cointoss.config import (
     ensure_universes,
     resolve_data_dir,
 )
+from cointoss.endpoint import Endpoint
 from cointoss.extension import ExtensionError, discover, missing_config, uncovered_uis
 from cointoss.instrument import InstrumentId, Source
 from cointoss.notebook import NOTEBOOK_UI, jupyterlab_installed
@@ -880,13 +881,6 @@ def cmd_restore(data_dir: Path, src: Path) -> None:
         print(line)
     if not (data_dir / "auth.db").exists():
         print("no auth.db: run `cointoss init` to create a token")
-
-
-class Endpoint(NamedTuple):
-    """A server's base URL, and the bearer token to send it; None for what `wgl login` stored."""
-
-    url: str
-    token: str | None
 
 
 def resolve_endpoint(data_dir: Path, url: str | None, token: str | None) -> Endpoint:

@@ -8,6 +8,7 @@ directory with an `entry_points.txt`, in a temporary directory put on `sys.path`
 from __future__ import annotations
 
 import ast
+import subprocess
 import sys
 import textwrap
 from collections.abc import Iterator
@@ -333,3 +334,27 @@ def test_no_extension_in_this_source_tree_imports_the_store():
         if module == "cointoss.store" or module.startswith("cointoss.store.")
     ]
     assert offending == []
+
+
+def test_no_extension_in_this_source_tree_loads_the_store_through_its_imports():
+    """Transitively too: importing every module of each, and making a `Client` with a URL and
+    a token as a UI does, in a fresh interpreter, leaves `cointoss.store` unloaded."""
+    modules = [
+        ".".join(path.relative_to(SRC).with_suffix("").parts).removesuffix(".__init__")
+        for package in sorted(SRC.glob("cointoss_*"))
+        for path in sorted(package.rglob("*.py"))
+    ]
+    script = textwrap.dedent(
+        f"""
+        import importlib, sys
+        for module in {modules!r}:
+            importlib.import_module(module)
+        from cointoss.client import Client
+        Client("http://127.0.0.1:9", "token").close()
+        print(sorted(m for m in sys.modules if m.split(".")[:2] == ["cointoss", "store"]))
+        """
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", script], capture_output=True, text=True, check=True
+    )
+    assert modules and done.stdout.strip() == "[]"

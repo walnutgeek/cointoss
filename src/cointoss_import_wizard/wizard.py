@@ -4,7 +4,9 @@ Positions arrive as rows with the columns of the reconstruct notebook's holdings
 `ticker, source, quantity, cost_per_share`, several rows for several purchases of one ticker.
 Each distinct ticker at its
 source is resolved among `search`'s Instrument Candidates as the notebook resolves it, and
-each row becomes one `synthetic` Trade of a Portable Portfolio at noon UTC on its date.
+each row becomes one `synthetic` Trade of a Portable Portfolio at noon UTC on its date, which
+for a row with a cost per share may be picked from its Plausible Date Ranges
+(`cointoss_import_wizard.dates`).
 The functions here are plain, so they are tested without Streamlit or a server.
 """
 
@@ -22,7 +24,8 @@ from pydantic import BaseModel, ConfigDict, ValidationError, field_validator
 from cointoss.instrument import InstrumentId, Source, normalize_symbol
 from cointoss.portable import PortableHeader, PortableInstrument, PortablePortfolio, PortableTrade
 from cointoss.portfolio import TradeKind
-from cointoss.search import InstrumentCandidate
+from cointoss.search_model import InstrumentCandidate
+from cointoss_import_wizard.dates import PlausibleRange, basis_label
 
 __all__ = [
     "COLUMNS",
@@ -244,8 +247,11 @@ def trade_for(
     candidate: InstrumentCandidate,
     instrument_id: InstrumentId,
     on: dt.date,
+    picked_from: PlausibleRange | None = None,
 ) -> PortableTrade:
     """The `synthetic` Trade one row becomes, at noon UTC on `on`, costing the row's total.
+
+    Its note names the row, and `picked_from`, the Plausible Date Range `on` was picked from.
 
     >>> row = PositionRow(ticker="BTC", source="coingecko", quantity=2, cost_per_share=102.5)
     >>> btc = InstrumentCandidate(source="coingecko", symbol="btc", kind="crypto", coingecko_id="bitcoin")
@@ -254,8 +260,14 @@ def trade_for(
     ('2024-03-02T12:00:00+00:00', 'synthetic', 205.0, 'bitcoin')
     >>> t.note
     'import wizard: BTC at coingecko, 2 at 102.5 per share'
+    >>> matched = PlausibleRange(first=dt.date(2024, 3, 1), last=dt.date(2024, 3, 4), sessions=3,
+    ...     closest_date=dt.date(2024, 3, 2), closest_close=102.0)
+    >>> trade_for(row, btc, InstrumentId("crypto.native.btc"), dt.date(2024, 3, 2), matched).note
+    'import wizard: BTC at coingecko, 2 at 102.5 per share; date from 2024-03-01..2024-03-04, as given'
     """
     paid = "" if position.cost_per_share is None else f" at {position.cost_per_share:g} per share"
+    if picked_from is not None:
+        paid += f"; date from {picked_from.first}..{picked_from.last}, {basis_label(picked_from)}"
     return PortableTrade(
         instrument=PortableInstrument(
             id=instrument_id,

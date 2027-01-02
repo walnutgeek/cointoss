@@ -260,6 +260,13 @@ notebook does, for Users who will not open a notebook. It needs the `ui` extra. 
 its entries until they are added:
 
 ```yaml
+namespaces:
+  import_wizard:
+    expose_api: true
+    entries:
+      - type: fragment
+        gref: cointoss_import_wizard.nodes:ImportWizardApp
+        nsref: 'data:'
 uis:
   import_wizard:
     kind: streamlit
@@ -272,7 +279,7 @@ auth:
 ```
 
 Give the `import_wizard` Role to the `portfolio` Users who should have it. The wizard acts as
-its viewer, through `cointoss.client` with their Delegated Token, in four steps:
+its viewer, through `cointoss.client` with their Delegated Token, in five steps:
 
 1. **Positions.** Paste a CSV, or edit the table, with the columns `ticker, source, quantity,
    cost_per_share` (cost optional), as in `holdings-sample.csv`. Source is `yahoo` for a stock,
@@ -280,14 +287,21 @@ its viewer, through `cointoss.client` with their Delegated Token, in four steps:
 2. **Resolve.** `search` per ticker; the candidate whose symbol is the ticker, stored with
    bars first, is picked, and you choose when there are several.
 3. **Load history.** `ensure_history` per Instrument, run as Operations, with progress.
-4. **Review and import.** Portfolio name, kind and custodian, and one date for every row
-   (today UTC unless changed), overridable per row. Each row becomes a `synthetic` Trade at
-   12:00 UTC on its date costing the row's total, when its cost per share is known. Import it
-   as a new Portfolio (a name you already hold is refused), or download the Portable
-   Portfolio JSON for `cointoss portfolio import`.
+4. **Purchase dates.** A row with a cost per share lists its Plausible Date Ranges, from the
+   wizard's own node `import_wizard.data:plausible_dates`: runs of sessions whose low-high
+   range, widened by 1%, holds the price, most recent first, retried unadjusted across splits,
+   else the nearest closes. The row takes the closest session of the range you pick, the most
+   recent by default. A row without a cost takes one default date, today UTC unless changed.
+   Any row may be given another date.
+5. **Review and import.** Portfolio name, kind and custodian. Each row becomes a `synthetic`
+   Trade at 12:00 UTC on its date costing the row's total, when its cost per share is known,
+   its note naming the range its date came from. Import it as a new Portfolio (a name you
+   already hold is refused), or download the Portable Portfolio JSON for
+   `cointoss portfolio import`.
 
-It only creates Portfolios; adding to an existing one is not offered. Picking each row's date
-from the prices its cost matches is the notebook's for now (#56).
+It only creates Portfolios; adding to an existing one is not offered. Without the namespace
+entry, or for a viewer without `call import_wizard`, step 4 warns and every row takes the
+default date.
 
 ### Writing one
 
@@ -317,18 +331,25 @@ EXTENSION = Extension(
 The rules:
 
 - **API only.** An Extension reaches cointoss as whoever is using it: a UI through
-  `cointoss.client` with its Delegated Token, a node through woodglue's in-process client
-  (`current_mount.get().sync_client()`). It never imports `cointoss.store` or opens
-  `cointoss.db`. It may import `cointoss.extension`, `cointoss.client` and models such as
-  `cointoss.portable` and `cointoss.instrument.InstrumentId`.
+  `cointoss.client` with its Delegated Token, a node through woodglue's in-process client.
+  It never imports `cointoss.store` or opens `cointoss.db`, not even through what it imports.
+  It may import `cointoss.extension`, `cointoss.client` and models such as
+  `cointoss.portable`, `cointoss.instrument.InstrumentId`, `cointoss.search_model` and
+  `cointoss.history_model`.
+- **Async nodes.** A node calling cointoss is async and reads through
+  `current_mount.get().client()`, e.g. `await frame_data(client, "bars", start=..., end=...)`
+  from `cointoss.client`, with method names as over HTTP (`cointoss.data:frame`). It re-raises
+  a `WoodglueRpcError` from that client as an `RpcError` with the same code, message and
+  `data`; woodglue would report it escaping as an internal error.
 - **Its own namespace.** Its nodes are `<name>.<node>`, never under `cointoss`, and its UIs are
   named `<name>` or `<name>_<more>`.
 - **Its own state** only in its own SQLite file, at `current_mount.get().state_path("...")`.
 - **cointoss never imports it**, which a test checks.
 
 `src/cointoss_import_wizard` is a worked example: the manifest in `__init__.py`, the decisions
-in plain functions (`wizard.py`), and the Streamlit script (`app.py`) taking its client as a
-parameter so `streamlit.testing` can drive it against a served instance.
+in plain functions (`wizard.py`, `dates.py`), its namespace (`nodes.py`), and the Streamlit
+script (`app.py`) taking its client as a parameter so `streamlit.testing` can drive it against
+a served instance.
 
 ## Pause the daily sweep
 
