@@ -73,9 +73,7 @@ PLAUSIBLE_DATES = f"{NAME}.data:plausible_dates"
 SEARCH_LIMIT = 10
 """Candidates per source: enough to pick from once filtered to the ticker, as the notebook asks."""
 DEFAULT_NAME = "imported"
-CSV_PLACEHOLDER = (
-    "ticker,source,quantity,cost_per_share\nNVDA,yahoo,40,24.85\nBTC,coingecko,0.25,61250"
-)
+CSV_SAMPLE = "ticker,source,quantity,cost_per_share\nNVDA,yahoo,40,24.85\nBTC,coingecko,0.25,61250"
 
 API_ERRORS = (WoodglueRpcError, HTTPClientError, OSError)
 """What a refused or failed call raises: a JSON-RPC error, an HTTP one, or no connection."""
@@ -140,7 +138,8 @@ def _positions_step() -> None:
         "table. Source is `yahoo` for a stock, `coingecko` for a coin; cost per share may be "
         "left empty. Several lots of a ticker are several rows."
     )
-    text = st.text_area("CSV", placeholder=CSV_PLACEHOLDER, key="csv")
+    # Prefilled rather than a placeholder: placeholder text looks like input but submits as empty.
+    text = st.text_area("CSV", value=CSV_SAMPLE, key="csv")
     if st.button("Use this CSV", key="use_csv"):
         try:
             st.session_state[TABLE] = _table_from_csv(text)

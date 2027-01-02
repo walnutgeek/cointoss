@@ -120,7 +120,13 @@ def read_csv(text: str) -> list[dict[str, str]]:
     Traceback (most recent call last):
     ...
     cointoss_import_wizard.wizard.PositionError: the CSV lacks the columns quantity, source
+    >>> read_csv("  ")
+    Traceback (most recent call last):
+    ...
+    cointoss_import_wizard.wizard.PositionError: the CSV is empty
     """
+    if not text.strip():
+        raise PositionError("the CSV is empty")
     reader = csv.DictReader(io.StringIO(text.strip()))
     header = [name.strip() for name in reader.fieldnames or ()]
     missing = sorted({"ticker", "source", "quantity"} - set(header))

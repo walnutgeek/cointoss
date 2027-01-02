@@ -225,6 +225,16 @@ def test_a_row_that_makes_no_position_is_reported_and_blocks_the_next_step(serve
     assert at.button(key="to_resolve")
 
 
+def test_the_prefilled_sample_csv_is_used_as_is(served: Served):
+    at = app(served)
+    at.button(key="use_csv").click().run()
+    assert not at.exception
+    assert not at.error
+    at.text_area(key="csv").input("")
+    at.button(key="use_csv").click().run()
+    assert [e.value for e in at.error] == ["the CSV is empty"]
+
+
 def test_a_ticker_with_no_candidate_blocks_loading_history(served: Served):
     at = app(served)
     at.text_area(key="csv").input("ticker,source,quantity\nNOPE,coingecko,1\n")
