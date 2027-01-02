@@ -252,6 +252,43 @@ Merge the entries into `woodglue.yaml`, give the Role to the Users who should ha
 says `configured`; it keeps warning while no Role but `admin` holds `view ui:<name>` with each of
 the UI's `grants`.
 
+### The import wizard
+
+The cointoss wheel carries one Extension, `import_wizard`: a Streamlit wizard at
+`/ui/import_wizard/` that turns a list of holdings into a new Portfolio, as the reconstruct
+notebook does, for Users who will not open a notebook. It needs the `ui` extra. `init` prints
+its entries until they are added:
+
+```yaml
+uis:
+  import_wizard:
+    kind: streamlit
+    app: package:cointoss_import_wizard/app.py
+    grants: [call cointoss, write cointoss, call import_wizard]
+    label: Import portfolio
+auth:
+  roles:
+    import_wizard: [view ui:import_wizard, call import_wizard, call cointoss, write cointoss]
+```
+
+Give the `import_wizard` Role to the `portfolio` Users who should have it. The wizard acts as
+its viewer, through `cointoss.client` with their Delegated Token, in four steps:
+
+1. **Positions.** Paste a CSV, or edit the table, with the columns `ticker, source, quantity,
+   cost_per_share` (cost optional), as in `holdings-sample.csv`. Source is `yahoo` for a stock,
+   `coingecko` for a coin; several lots of a ticker are several rows.
+2. **Resolve.** `search` per ticker; the candidate whose symbol is the ticker, stored with
+   bars first, is picked, and you choose when there are several.
+3. **Load history.** `ensure_history` per Instrument, run as Operations, with progress.
+4. **Review and import.** Portfolio name, kind and custodian, and one date for every row
+   (today UTC unless changed), overridable per row. Each row becomes a `synthetic` Trade at
+   12:00 UTC on its date costing the row's total, when its cost per share is known. Import it
+   as a new Portfolio (a name you already hold is refused), or download the Portable
+   Portfolio JSON for `cointoss portfolio import`.
+
+It only creates Portfolios; adding to an existing one is not offered. Picking each row's date
+from the prices its cost matches is the notebook's for now (#56).
+
 ### Writing one
 
 A package registers its manifest, a `cointoss.extension.Extension`, under the
@@ -288,6 +325,10 @@ The rules:
   named `<name>` or `<name>_<more>`.
 - **Its own state** only in its own SQLite file, at `current_mount.get().state_path("...")`.
 - **cointoss never imports it**, which a test checks.
+
+`src/cointoss_import_wizard` is a worked example: the manifest in `__init__.py`, the decisions
+in plain functions (`wizard.py`), and the Streamlit script (`app.py`) taking its client as a
+parameter so `streamlit.testing` can drive it against a served instance.
 
 ## Pause the daily sweep
 

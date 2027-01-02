@@ -130,6 +130,7 @@ nav:
           - cointoss.client: reference/client.md
           - cointoss.notebook: reference/notebook.md
           - cointoss.extension: reference/extension.md
+          - cointoss_import_wizard: reference/import_wizard.md
           - cointoss.cli: reference/cli.md
   - Releases:
       - v0.0.5: release_notes/v0.0.5.md

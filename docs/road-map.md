@@ -4,11 +4,11 @@ Where cointoss is, where it is going, and what has to be decided before it gets 
 as directions change. Decisions that survive belong in `docs/adr/`; vocabulary belongs in
 `CONTEXT.md`. This file holds the parts that are still moving.
 
-Last updated: 2026-12-27, at `9ca1485`.
+Last updated: 2027-01-01, at `2691e4c`.
 
 ## Where we are
 
-Twelve ADRs. 778 tests, lint clean. Released as v0.0.1 and v0.0.2 on PyPI. The persistence layer
+Twelve ADRs. 790 tests, lint clean. Released as v0.0.1 and v0.0.2 on PyPI. The persistence layer
 (issue #5, ADR-0007, 0008 and 0009) is built: identity, Universe Definitions, membership intervals,
 Evaluation Runs, matrix entries and price history all persist, and every read folds supersession.
 
@@ -50,6 +50,7 @@ whose bearer token `cointoss token` prints; no Identity Provider is configured y
 | `cointoss.app` | The `CointossApp` namespace fragment (#21): a `sweep` node on a daily cron trigger, idempotent within a UTC day and serialised by a lock file, a `backfill` node on its own daily trigger an hour later, taking the lock for each write, a `stock_sweep` node on a weekday trigger after the US close (#39), and read nodes `members`, `changes`, `bars`, `universes_of`, `runs`, `universes` and `search` (#48, `cointoss.search`) served over woodglue JSON-RPC. Portfolio writes `create_portfolio`, `add_trade`, `void_trade` behind the `portfolio` Role's `call cointoss.portfolio` Grant, owner-only, a traded Instrument held in `portfolio-held` (#33), and `list_portfolios`, `export_portfolio` (#46) and `import_portfolio` (#47) behind the same Grant. Import resolves each Trade's Instrument by the file's Id, else its symbol on the trade date, else pins or mints it as `add_trade` does, reports each Id it remapped, and creates nothing if any Trade names no Instrument. `ensure_history` (#49), behind `write` too, pins an Instrument as `add_trade` does and fills its missing bars now, through `cointoss.history`, without holding it in `portfolio-held`. |
 | `cointoss.extension` | Extensions (#54, ADR-0012): the `Extension` manifest (name, summary, optional fragment, UIs, suggested Roles), `discover()` through the `cointoss.extensions` entry point group, skipping a broken one, and what `init` prints: the `woodglue.yaml` entries an Extension lacks (`missing_config`) and its UIs no Role but `admin` may open with their Grants (`uncovered_uis`). Never writes a config; cointoss never imports an Extension. |
 | `cointoss.cli` | The `cointoss` command (#22): `init` writes `cointoss.yaml`, `woodglue.yaml` and the store, idempotently, and with `--systemd` the `systemd --user` unit; `sweep` runs today's sweep through the fragment's node, with no date to choose; `backfill [--days N]` runs the backfill node; `sweep-stocks [--force]` runs the stock sweep, and `init` reports a missing stock trigger (#39); `status` and `token`. `init --unit`, `--port` and `--schedule` let instances run side by side (#23). `portfolio create`, `trade add` and `trade void` call the portfolio writes over JSON-RPC with a bearer token, against the local instance or any `--url` (#33); `portfolio list` prints the Portfolios the token's User owns; `portfolio export [--out PATH]` writes a Portable Portfolio as JSON (#46), and `portfolio import PATH [--name N]` reads one, from stdin for `-`, into a new Portfolio, listing each Id remapping (#47). `init` lists installed Extensions and prints the entries each lacks (#54). |
+| `cointoss_import_wizard` | The sample Extension (#55, ADR-0012), a top-level package in the cointoss wheel registered under `cointoss.extensions`: a Streamlit wizard at `/ui/import_wizard/` that takes positions as a pasted CSV or an edited table, resolves each ticker with `search`, loads each Instrument's history with `ensure_history` as Operations, and imports a new Portfolio of `synthetic` Trades at noon UTC on a date per row, or downloads the Portable Portfolio. Calls cointoss only through `cointoss.client` with the viewer's Delegated Token; its decisions are plain functions in `wizard.py`. |
 
 ### Not built
 
@@ -239,11 +240,12 @@ early, because accumulated history is the one thing that cannot be produced late
    1. **The standard (#54).** Done. ADR-0012, `cointoss.extension` (manifest, discovery, `init`
       snippets and Role warnings), and a test that cointoss never imports an Extension. An
       Extension whose entry point does not load is reported by `init` and skipped.
-   2. **Import portfolio wizard (#55).** The sample, `cointoss_import_wizard`, a top-level
-      package in the cointoss wheel: a Streamlit wizard for `portfolio` users that takes
-      positions (`ticker, source, quantity, cost_per_share`), resolves them with `search`, loads
-      history with `ensure_history` as Operations, and imports a new Portfolio of `synthetic`
-      Trades or downloads the Portable Portfolio. Dates default to one the user picks.
+   2. **Import portfolio wizard (#55).** Done. The sample, `cointoss_import_wizard`, a
+      top-level package in the cointoss wheel: a Streamlit wizard for `portfolio` users that
+      takes positions (`ticker, source, quantity, cost_per_share`), resolves them with
+      `search`, loads history with `ensure_history` as Operations, and imports a new Portfolio
+      of `synthetic` Trades or downloads the Portable Portfolio. One date for every row, today
+      UTC unless changed, overridable per row. UI only; `init` prints its entries.
    3. **Purchase-date matching (#56).** Blocked by walnutgeek/woodglue#48. The wizard's own
       `import_wizard` namespace with `plausible_dates`, reading bars as the Caller, and the
       wizard step that picks each row's date from its Plausible Date Ranges. The reconstruct

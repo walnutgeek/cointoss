@@ -11,7 +11,7 @@ import ast
 import sys
 import textwrap
 from collections.abc import Iterator
-from importlib.metadata import entry_points
+from importlib.metadata import EntryPoint, entry_points
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -40,6 +40,7 @@ SRC = Path(__file__).parent.parent / "src"
 KNOWN_EXTENSION_PACKAGES = {"cointoss_import_wizard"}
 """Extension packages that may not be installed here, checked by name all the same."""
 
+SAMPLE_PACKAGE = "sample_extension"
 SAMPLE = """
 from lythonic.compose.namespace import NamespaceFragment, nsnode
 from woodglue.config import UiEntry
@@ -75,7 +76,7 @@ def install(
     points: dict[str, str],
 ) -> None:
     """Install `sample_extension` with `SAMPLE` as its `__init__`, registering `points`."""
-    package = "sample_extension"
+    package = SAMPLE_PACKAGE
     (root / package).mkdir(parents=True)
     (root / package / "__init__.py").write_text(textwrap.dedent(SAMPLE))
     (root / package / "app.py").write_text("")
@@ -88,8 +89,22 @@ def install(
     monkeypatch.delitem(sys.modules, package, raising=False)
 
 
+def only_sample_extension(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Hide from `discover` every installed Extension, the import wizard included, but `install`'s."""
+
+    def points(*, group: str) -> list[EntryPoint]:
+        return [
+            p
+            for p in entry_points(group=group)
+            if p.dist is not None and p.dist.name == SAMPLE_PACKAGE
+        ]
+
+    monkeypatch.setattr("cointoss.extension.entry_points", points)
+
+
 @pytest.fixture
-def site() -> Iterator[Path]:
+def site(monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    only_sample_extension(monkeypatch)
     with TemporaryDirectory() as tmp:
         yield Path(tmp)
     sys.modules.pop("sample_extension", None)
@@ -229,6 +244,7 @@ def home(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     monkeypatch.delenv(HOME_ENV, raising=False)
     monkeypatch.setattr("cointoss.cli.jupyterlab_installed", lambda: False)
     monkeypatch.setattr("cointoss.cli.streamlit_installed", lambda: False)
+    only_sample_extension(monkeypatch)
     return tmp_path / "instance"
 
 

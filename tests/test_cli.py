@@ -31,6 +31,7 @@ from cointoss.config import DEFAULT_UNIVERSES, HOME_ENV, Settings
 from cointoss.instrument import InstrumentId
 from cointoss.stock_bars import StockBarsReport
 from cointoss.store import Store
+from tests.test_extension import only_sample_extension
 from tests.test_stock_sweep import sources as stock_sources
 
 FIXTURE = Path(__file__).parent / "data" / "coingecko_markets_top250.json"
@@ -62,6 +63,8 @@ def home(monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     monkeypatch.delenv(HOME_ENV, raising=False)
     # The notebook's report is `tests/test_notebook.py`'s; here it would only add output.
     monkeypatch.setattr("cointoss.cli.jupyterlab_installed", lambda: False)
+    # Extensions, the import wizard included, are `tests/test_extension.py`'s.
+    only_sample_extension(monkeypatch)
     with TemporaryDirectory() as tmp:
         yield Path(tmp) / "instance"
 

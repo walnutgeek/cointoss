@@ -35,6 +35,7 @@ from tests.test_datasets_portfolio import seed
 class Instance(NamedTuple):
     home: Path
     bob_token: str
+    bob: str
 
 
 CLIENT_ENV = (HOME_ENV, "COINTOSS_URL", "COINTOSS_TOKEN")
@@ -55,7 +56,7 @@ def instance(uis: dict[str, Any] | None = None) -> Iterator[Instance]:
             seed(home / "cointoss.db", alice=ADMIN_USER_ID, bob=bob)
             with Store(home / "cointoss.db") as store:
                 assert store.portfolios_of(bob)
-            yield Instance(home, auth.create_token(bob, "notebook").secret)
+            yield Instance(home, auth.create_token(bob, "notebook").secret, bob)
 
 
 @pytest.fixture

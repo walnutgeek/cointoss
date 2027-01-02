@@ -13,7 +13,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any, cast
@@ -51,6 +51,13 @@ from cointoss.store import Store
 from cointoss.universe import UniverseDefinition, UniverseParameters
 from tests.test_client import CLIENT_ENV, instance
 from tests.test_datasets import day
+from tests.test_extension import only_sample_extension
+
+COINS = (
+    CoinListItem(id="btc", symbol="btc", name="Bitcoin"),
+    CoinListItem(id="eth", symbol="eth", name="Ethereum"),
+)
+"""CoinGecko's coin list for the seeded coins, whose CoinGecko ids are their symbols."""
 
 
 @pytest.fixture
@@ -58,6 +65,7 @@ def home(monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     for name in CLIENT_ENV:
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr("cointoss.cli.streamlit_installed", lambda: False)
+    only_sample_extension(monkeypatch)
     with TemporaryDirectory() as tmp:
         yield Path(tmp) / "instance"
 
@@ -222,19 +230,13 @@ def test_the_starter_notebook_runs_top_to_bottom(monkeypatch: pytest.MonkeyPatch
     assert "paper" in shown
 
 
-def test_the_reconstruct_example_runs_top_to_bottom_and_imports(monkeypatch: pytest.MonkeyPatch):
-    """Against the seeded coins, with the server's CoinGecko list and history fetch stubbed.
+def stub_network(monkeypatch: pytest.MonkeyPatch, coins: Sequence[CoinListItem] = COINS) -> None:
+    """Keep a served instance offline: `coins` as CoinGecko's list, and no history fetched.
 
-    BTC closes 101, 102, 103 on days 1 to 3, so 102.4 falls in days 2 and 3 within 1% and is
-    nearest day 2. ETH never closes near 50, so its nearest close, day 5's 15, is picked.
+    `ensure_history` then pins an Instrument as usual and reports nothing fetched and no bars.
     """
-    for name in CLIENT_ENV:
-        monkeypatch.delenv(name, raising=False)
     listed = CoinList()
-    listed._coins = [  # pyright: ignore[reportPrivateUsage]
-        CoinListItem(id="btc", symbol="btc", name="Bitcoin"),
-        CoinListItem(id="eth", symbol="eth", name="Ethereum"),
-    ]
+    listed._coins = list(coins)  # pyright: ignore[reportPrivateUsage]
     listed._fetched = time.monotonic()  # pyright: ignore[reportPrivateUsage]
     monkeypatch.setattr("cointoss.search.COIN_LIST", listed)
 
@@ -259,6 +261,17 @@ def test_the_reconstruct_example_runs_top_to_bottom_and_imports(monkeypatch: pyt
         )
 
     monkeypatch.setattr("cointoss.app.fill_history", nothing_fetched)
+
+
+def test_the_reconstruct_example_runs_top_to_bottom_and_imports(monkeypatch: pytest.MonkeyPatch):
+    """Against the seeded coins, with the server's CoinGecko list and history fetch stubbed.
+
+    BTC closes 101, 102, 103 on days 1 to 3, so 102.4 falls in days 2 and 3 within 1% and is
+    nearest day 2. ETH never closes near 50, so its nearest close, day 5's 15, is picked.
+    """
+    for name in CLIENT_ENV:
+        monkeypatch.delenv(name, raising=False)
+    stub_network(monkeypatch)
     with instance() as served:
         examples = prepare(served.home) / EXAMPLES_DIR
         (examples / "test.csv").write_text(

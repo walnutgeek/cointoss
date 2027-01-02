@@ -84,6 +84,9 @@ docs = [
 [project.scripts]
 cointoss = "cointoss.cli:main"
 
+[project.entry-points."cointoss.extensions"]
+import_wizard = "cointoss_import_wizard:EXTENSION"
+
 
 # ---- Build system ----
 
@@ -100,7 +103,7 @@ style = "pep440"
 bump = true
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/cointoss"]
+packages = ["src/cointoss", "src/cointoss_import_wizard"]
 
 
 # ---- Settings ----
